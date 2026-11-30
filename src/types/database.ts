@@ -625,14 +625,14 @@ isOneToOne: false
                   ]
                 },"leases": {
                   Row: {
-                    "agent_id": string | null,"agreement_no": string,"commission_pct": number,"created_at": string,"created_by": string | null,"current_rent": number,"dealer_id": string | null,"end_date": string,"id": string,"increment_pct": number,"landlord_client_id": string | null,"monthly_rent": number,"notes": string | null,"project_id": string,"renewed_from_id": string | null,"rent_due_day": number,"security_deposit": number,"start_date": string,"status": Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on": string | null,"termination_reason": string | null,"unit_id": string,"updated_at": string
+                    "agent_id": string | null,"agreement_no": string,"commission_amount": number | null,"commission_pct": number,"commission_type": string,"created_at": string,"created_by": string | null,"current_rent": number,"dealer_id": string | null,"end_date": string,"id": string,"increment_pct": number,"landlord_client_id": string | null,"monthly_rent": number,"notes": string | null,"project_id": string,"renewed_from_id": string | null,"rent_due_day": number,"security_deposit": number,"start_date": string,"status": Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on": string | null,"termination_reason": string | null,"unit_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id"?: string | null,"agreement_no": string,"commission_pct": number,"created_at"?: string,"created_by"?: string | null,"current_rent": number,"dealer_id"?: string | null,"end_date": string,"id"?: string,"increment_pct": number,"landlord_client_id"?: string | null,"monthly_rent": number,"notes"?: string | null,"project_id": string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date": string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id": string,"updated_at"?: string
+                    "agent_id"?: string | null,"agreement_no": string,"commission_amount"?: number | null,"commission_pct": number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent": number,"dealer_id"?: string | null,"end_date": string,"id"?: string,"increment_pct": number,"landlord_client_id"?: string | null,"monthly_rent": number,"notes"?: string | null,"project_id": string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date": string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string | null,"agreement_no"?: string,"commission_pct"?: number,"created_at"?: string,"created_by"?: string | null,"current_rent"?: number,"dealer_id"?: string | null,"end_date"?: string,"id"?: string,"increment_pct"?: number,"landlord_client_id"?: string | null,"monthly_rent"?: number,"notes"?: string | null,"project_id"?: string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date"?: string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id"?: string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id"?: string,"updated_at"?: string
+                    "agent_id"?: string | null,"agreement_no"?: string,"commission_amount"?: number | null,"commission_pct"?: number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent"?: number,"dealer_id"?: string | null,"end_date"?: string,"id"?: string,"increment_pct"?: number,"landlord_client_id"?: string | null,"monthly_rent"?: number,"notes"?: string | null,"project_id"?: string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date"?: string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id"?: string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1931,7 +1931,9 @@ isOneToOne: false
 { Args: { "p": Json }; Returns: {
               "agent_id": string | null,
 "agreement_no": string,
+"commission_amount": number | null,
 "commission_pct": number,
+"commission_type": string,
 "created_at": string,
 "created_by": string | null,
 "current_rent": number,
@@ -2169,7 +2171,9 @@ isOneToOne: false
 { Args: { "p": Json }; Returns: {
               "agent_id": string | null,
 "agreement_no": string,
+"commission_amount": number | null,
 "commission_pct": number,
+"commission_type": string,
 "created_at": string,
 "created_by": string | null,
 "current_rent": number,
@@ -2293,6 +2297,41 @@ isOneToOne: false
 "unit_list_price":
 { Args: { "p_plan_kind": Database["public"]['Enums']["plan_kind"],"p_unit": string }; Returns: number
                            },
+"update_lease":
+{ Args: { "p": Json,"p_lease": string,"p_reason": string }; Returns: {
+              "agent_id": string | null,
+"agreement_no": string,
+"commission_amount": number | null,
+"commission_pct": number,
+"commission_type": string,
+"created_at": string,
+"created_by": string | null,
+"current_rent": number,
+"dealer_id": string | null,
+"end_date": string,
+"id": string,
+"increment_pct": number,
+"landlord_client_id": string | null,
+"monthly_rent": number,
+"notes": string | null,
+"project_id": string,
+"renewed_from_id": string | null,
+"rent_due_day": number,
+"security_deposit": number,
+"start_date": string,
+"status": Database["public"]['Enums']["lease_status"],
+"tenant_client_id": string,
+"terminated_on": string | null,
+"termination_reason": string | null,
+"unit_id": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "leases"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_unit":
 { Args: { "p_id": string,"p_patch": Json,"p_reason"?: string }; Returns: {
               "area_sqft": number,

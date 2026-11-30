@@ -66,14 +66,14 @@ select is((select array_agg(amount_paid order by period) from (
 select is((select earned_amount from public.commissions where lease_id = (select lease_id from fixture)),
   2900::numeric, 'commission is five percent of rent and excludes penalty');
 select public.bounce_rent_instrument(payment_id, 'Bank returned cheque') from fixture;
-select is((select (rent_collected, commission_earned)::text from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
-  '(0,0)', 'bounced payment collects nothing and earns no commission');
+select is((select array[rent_collected, commission_earned] from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  array[0,0]::numeric[], 'bounced payment collects nothing and earns no commission');
 select is((select amount_paid from public.v_rent_invoice_balances where id = (select invoice_id from fixture)),
   0::numeric, 'bounced payment settles nothing');
 select public.clear_rent_instrument(payment_id) from fixture;
 select public.reverse_rent_payment(payment_id, 'Wrong payment') from fixture;
-select is((select (rent_collected, commission_earned)::text from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
-  '(0,0)', 'reversed payment collects nothing and earns no commission');
+select is((select array[rent_collected, commission_earned] from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  array[0,0]::numeric[], 'reversed payment collects nothing and earns no commission');
 select is((select amount_paid from public.v_rent_invoice_balances where id = (select invoice_id from fixture)),
   0::numeric, 'reversed payment settles nothing');
 update fixture set payment_id = pg_temp.pay('cash', 50000);
@@ -93,6 +93,8 @@ select is((select earned_amount from public.commissions where lease_id = (select
 
 reset role;
 select pg_temp.login('viewer@waystar.test');
+select throws_ok($$ select public.update_lease(lease_id, '{}', 'Reason') from fixture $$,
+  '42501', null, 'viewer cannot edit');
 select throws_ok($$ select public.create_lease(pg_temp.lease_args()) $$, '42501', null, 'viewer cannot create');
 select throws_ok($$ select public.generate_rent_invoices(lease_id) from fixture $$, '42501', null, 'viewer cannot generate');
 select throws_ok($$ select pg_temp.pay('cash', 1000) $$, '42501', null, 'viewer cannot record payment');
@@ -108,6 +110,11 @@ select throws_ok($$ select public.record_owner_payout(jsonb_build_object('lease_
 select throws_ok($$ select public.reverse_owner_payout(payout_id,'Reason') from fixture $$, '42501', null, 'viewer cannot reverse payout');
 
 reset role;
+select pg_temp.login('accounts@waystar.test');
+select throws_ok($$ select public.update_lease(lease_id, '{}', 'Reason') from fixture $$,
+  '42501', null, 'accounts cannot edit');
+
+reset role;
 select pg_temp.login('agent@waystar.test');
 select throws_ok($$ select public.create_lease(pg_temp.lease_args()) $$, '42501', null, 'agent cannot create lease');
 select is((select count(*) from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
@@ -115,7 +122,52 @@ select is((select count(*) from public.v_lease_ledger where lease_id = (select l
 
 reset role;
 select pg_temp.login('admin@waystar.test');
+select throws_ok($$ select public.update_lease(lease_id, jsonb_build_object(
+  'start_date', (now() at time zone 'Asia/Karachi')::date), 'New start') from fixture $$,
+  'P0001', 'The new term would remove a rent bill with a penalty or an issued copy', 'penalized bill cannot be removed');
+select throws_ok($$ select public.update_lease(lease_id, jsonb_build_object(
+  'end_date', (now() at time zone 'Asia/Karachi')::date - 1), 'New end') from fixture $$,
+  'P0001', 'The end date cannot be before today. Terminate the lease instead', 'past end date refused');
+select throws_ok($$ select public.update_lease(lease_id, jsonb_build_object(
+  'landlord_client_id', owner_id), 'New landlord') from fixture $$,
+  'P0001', 'SIMCO must be the landlord for a unit without a current owner', 'unsold unit requires SIMCO');
 select public.terminate_lease(lease_id, (now() at time zone 'Asia/Karachi')::date, 'Lease ended') from fixture;
+update fixture set lease_id = (public.create_lease(pg_temp.lease_args(null, 3)
+  || '{"commission_type":"fixed","commission_amount":30000}'::jsonb)).id;
+update fixture f set invoice_id = (select id from public.rent_invoices where lease_id = f.lease_id order by period desc limit 1);
+select public.update_lease(lease_id, '{"monthly_rent":55000,"rent_due_day":15}', 'Correct billing') from fixture;
+select is((select rent_amount from public.rent_invoices where id = (select invoice_id from fixture)), 55000::numeric,
+  'edit reprices the existing invoice');
+select is((select extract(day from due_date)::int from public.rent_invoices where id = (select invoice_id from fixture)),
+  15, 'edit changes due day');
+select public.update_lease(lease_id, jsonb_build_object('start_date', (now() at time zone 'Asia/Karachi')::date), 'Correct start date') from fixture;
+select is((select count(*) from public.rent_invoices i join fixture f on i.lease_id = f.lease_id), 1::bigint,
+  'moving the start date removes earlier unpaid invoices');
+update fixture set payment_id = pg_temp.pay('cash', 25000);
+select pg_temp.pay('cash', 25000);
+select pg_temp.pay('cash', 25000);
+select is((select array_agg(commission_earned order by receipt_no) from public.v_rent_payment_totals p
+  where p.lease_id = (select lease_id from fixture)), array[25000,5000,0]::numeric[], 'fixed commission caps in clearance order');
+select is((select (amount, earned_amount)::text from public.commissions where lease_id = (select lease_id from fixture)),
+  '(30000.00,30000.00)', 'commission record tracks fixed amount and earned amount');
+select public.reverse_rent_payment(payment_id, 'Returned rent') from fixture;
+select is((select array_agg(commission_earned order by receipt_no) from public.v_rent_payment_totals p
+  where p.lease_id = (select lease_id from fixture)), array[0,25000,5000]::numeric[], 'reversal frees capacity for later rent');
+select public.record_deposit(jsonb_build_object('lease_id', lease_id, 'type', 'received',
+  'amount', 100000, 'txn_date', (now() at time zone 'Asia/Karachi')::date, 'reason', 'Deposit')) from fixture;
+select is((select owed_to_landlord from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  120000::numeric, 'deposit increases the balance without commission');
+select public.record_owner_payout(jsonb_build_object('lease_id', lease_id,
+  'amount', 120000, 'paid_on', (now() at time zone 'Asia/Karachi')::date, 'mode', 'online', 'reference_no', 'FULL')) from fixture;
+select is((select owed_to_landlord from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  0::numeric, 'owner can be paid the full deposit-inclusive balance');
+select public.terminate_lease(lease_id, (now() at time zone 'Asia/Karachi')::date, 'Lease ended') from fixture;
+update fixture set lease_id = (public.create_lease(pg_temp.lease_args() ||
+  jsonb_build_object('start_date', (now() at time zone 'Asia/Karachi')::date + 1))).id;
+select public.terminate_lease(lease_id, (now() at time zone 'Asia/Karachi')::date + 1, 'Future lease cancelled') from fixture;
+select is((select status::text from public.leases where id = (select lease_id from fixture)),
+  'terminated', 'future lease can be cancelled');
+
 select is((select status::text from public.units join fixture on units.id = unit_id), 'available', 'terminated unit returns to available');
 update fixture f set sale_id = (public.create_sale(jsonb_build_object(
   'unit_id', unit_id, 'plan_kind', 'installment', 'payment_plan_id', plan_id, 'list_price', 3740000,
@@ -129,6 +181,10 @@ select throws_ok($$ select public.create_lease(pg_temp.lease_args(tenant_id)) fr
   'P0001', 'Choose a current owner as landlord for this sold unit', 'sold unit requires a current owner');
 update fixture set lease_id = (public.create_lease(pg_temp.lease_args(owner_id, 0))).id;
 select is((select status::text from public.units join fixture on units.id = unit_id), 'rented', 'sold unit becomes rented');
+select throws_ok($$ select public.update_lease(lease_id, '{"landlord_client_id":""}', 'New landlord') from fixture $$,
+  'P0001', 'Choose a current owner as landlord', 'unit with a current owner cannot switch to SIMCO');
+select lives_ok($$ select public.update_lease(lease_id, jsonb_build_object('landlord_client_id', owner_id),
+  'Confirm landlord') from fixture $$, 'current owner is a valid landlord');
 select public.terminate_lease(lease_id, (now() at time zone 'Asia/Karachi')::date, 'Lease ended') from fixture;
 select is((select status::text from public.units join fixture on units.id = unit_id), 'sold', 'terminated unit returns to sold');
 
