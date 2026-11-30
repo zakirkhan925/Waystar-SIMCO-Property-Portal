@@ -12,7 +12,7 @@ import type { Enums } from "@/types/database";
 import { LeaseAction } from "./lease-actions";
 import { paymentModeLabels } from "./terms";
 import type { getLeaseActivity, Lease } from "./queries";
-import { landlordBalance, nextRentIncrease } from "./terms";
+import { nextRentIncrease } from "./terms";
 
 const eventLabels: Record<Enums<"lease_event_type">, string> = {
   created: "Lease created", expired: "Lease expired", terminated: "Lease terminated", renewed: "Lease renewed",
@@ -52,6 +52,8 @@ export function LeaseOverview({ lease }: { lease: Lease }) {
     ["Tenant", <ClientLink key="tenant" id={lease.tenant_client_id} name={lease.tenant_name} />],
     ["Lease term", `${formatDate(lease.start_date)} to ${formatDate(lease.end_date)}`],
     ["Current rent", formatPKR(lease.current_rent)],
+    ["Commission", lease.commission_type === "fixed"
+      ? `${formatPKR(lease.commission_amount)} (one-time)` : `${lease.commission_pct}%`],
     ["Next increase", increase ? `${formatDate(increase)} (${lease.increment_pct}%)` : "—"],
     ["Rent due day", String(lease.rent_due_day)],
     ["Agreed deposit", formatPKR(lease.security_deposit)],
@@ -152,9 +154,10 @@ export function LeaseDetail({ lease, activity, manager, money }: {
         <TabsContent value="payouts" className="mt-4 space-y-3">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard label="Rent collected" value={formatPKR(ledger.rent_collected)} />
+            <StatCard label="Deposit held" value={formatPKR(ledger.deposit_held)} />
             <StatCard label="Commission earned" value={formatPKR(ledger.commission_earned)} />
             <StatCard label="Paid out" value={formatPKR(ledger.paid_out)} />
-            <StatCard label="Owed to landlord" value={formatPKR(landlordBalance(ledger.rent_collected, ledger.commission_earned, ledger.paid_out))} />
+            <StatCard label="Owed to landlord" value={formatPKR(ledger.owed_to_landlord)} />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>

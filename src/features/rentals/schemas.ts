@@ -25,18 +25,27 @@ const terms = {
   security_deposit: money.refine((value) => toDecimal(value).gte(0), "Enter zero or a positive amount."),
   rent_due_day: z.coerce.number().int().min(1).max(28),
   increment_pct: pct,
-  commission_pct: pct,
+  commission_type: z.enum(["percent", "fixed"]).default("percent"),
+  commission_pct: pct.default("0.00"),
+  commission_amount: money.refine((value) => toDecimal(value).gte(0), "Enter zero or a positive amount.").optional(),
+
   notes: z.string().trim().max(2000),
 };
 
-export const leaseSchema = z.object({
-  ...terms,
-  unit_id: z.uuid(),
+const parties = {
   tenant_client_id: z.uuid("Choose a tenant."),
   landlord_client_id: optionalId,
   agent_id: optionalId,
   dealer_id: optionalId,
-}).refine((value) => value.end_date >= value.start_date, "The end date must be on or after the start date.");
+};
+const validTerm = (value: { start_date: string; end_date: string }) => value.end_date >= value.start_date;
+const validCommission = (value: { commission_type: string; commission_amount?: string }) =>
+  (value.commission_type === "fixed") === (value.commission_amount !== undefined);
+const termError = "The end date must be on or after the start date.";
+const commissionError = "Enter a fixed commission amount for this lease.";
+
+export const leaseSchema = z.object({ ...terms, ...parties, unit_id: z.uuid() })
+  .refine(validTerm, termError).refine(validCommission, commissionError);
 
 const moneyDate = { amount: positiveAmount, mode };
 const amountReason = { amount: positiveAmount, reason };
@@ -55,7 +64,10 @@ export const leaseChangeSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("payout"), ...moneyDate, paid_on: z.iso.date(), reference_no: reason }),
   z.object({ intent: z.literal("reversePayout"), ...target, reason }),
   z.object({ intent: z.literal("terminate"), date: z.iso.date(), reason }),
-  z.object({ intent: z.literal("renew"), ...terms }),
+  z.object({ intent: z.literal("renew"), ...terms })
+    .refine(validTerm, termError).refine(validCommission, commissionError),
+  z.object({ intent: z.literal("edit"), ...terms, ...parties, reason })
+    .refine(validTerm, termError).refine(validCommission, commissionError),
 ]);
 
 export type LeaseIntent = z.input<typeof leaseChangeSchema>["intent"];

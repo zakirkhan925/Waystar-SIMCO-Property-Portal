@@ -1,3 +1,4 @@
+import { leaseChangeSchema } from "@/features/rentals/schemas";
 import { describe, expect, it } from "vitest";
 import { landlordBalance, nextRentIncrease, rentSchedule } from "@/features/rentals/terms";
 
@@ -23,5 +24,26 @@ describe("landlord balance", () => {
     expect(landlordBalance("50000", "2500", "10000").toString()).toBe("37500");
     expect(landlordBalance("0.30", "0.10", "0.20").toString()).toBe("0");
     expect(landlordBalance(0, 0, "10000").toString()).toBe("-10000");
+  });
+});
+
+describe("lease commission input", () => {
+  const renewal = {
+    intent: "renew", start_date: "2026-12-01", end_date: "2027-12-01", monthly_rent: "25,000",
+    rent_due_day: "1", security_deposit: "0", increment_pct: "10", notes: "",
+  };
+
+  it("requires the fixed amount to be entered for each lease", () => {
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "fixed" }).success).toBe(false);
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "fixed", commission_amount: "-1" }).success).toBe(false);
+    expect(leaseChangeSchema.parse({ ...renewal, commission_type: "fixed", commission_amount: "30,000" }))
+      .toMatchObject({ commission_amount: "30000.00" });
+  });
+
+  it("accepts a percentage without a fixed amount", () => {
+    expect(leaseChangeSchema.parse({ ...renewal, commission_type: "percent", commission_pct: "5" }))
+      .toMatchObject({ commission_pct: "5.00" });
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "percent", commission_pct: "5",
+      commission_amount: "30000" }).success).toBe(false);
   });
 });
