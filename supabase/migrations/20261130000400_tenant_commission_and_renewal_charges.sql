@@ -143,9 +143,11 @@ begin
   v_commission := private.tenant_commission(v_lease);
   v_charges := v_commission + v_lease.renewal_charge_tenant;
   v_note := nullif(concat_ws('; ',
-    case when v_commission > 0 then 'Commission: PKR ' || v_commission end,
+    case when v_commission > 0
+      then 'Tenant commission: Rs ' || to_char(v_commission, 'FM999,999,999,990') end,
     case when v_lease.renewal_charge_tenant > 0
-      then 'Renewal admin & documentation charges: PKR ' || v_lease.renewal_charge_tenant end), '');
+      then 'Renewal admin & documentation charges: Rs '
+        || to_char(v_lease.renewal_charge_tenant, 'FM999,999,999,990') end), '');
 
   update public.rent_invoices i
   set other_charges = case when i.id = v_first then v_charges else 0 end,
