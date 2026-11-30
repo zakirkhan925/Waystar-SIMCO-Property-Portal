@@ -39,6 +39,12 @@ export default async function LeasePage({ params }: { params: Promise<{ leaseId:
           <Button variant="outline" size="sm" asChild>
             <a href={`/api/pdf/lease/${lease.id}`} target="_blank" rel="noopener noreferrer">Lease summary</a>
           </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a href={`/api/pdf/tenant-statement/${lease.id}`} target="_blank" rel="noopener noreferrer">Tenant statement</a>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a href={`/api/pdf/owner-statement/${lease.id}`} target="_blank" rel="noopener noreferrer">Owner statement</a>
+          </Button>
           {manager && lease.status === "active" && <Button variant="outline" size="sm" asChild>
             <Link href={`/rentals/${lease.id}/edit`}>Edit lease</Link>
           </Button>}

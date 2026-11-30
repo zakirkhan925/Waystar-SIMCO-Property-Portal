@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 create function pg_temp.login(p_email text) returns void language plpgsql as $$
 begin
@@ -14,7 +14,8 @@ select u.id as unit_id, u.project_id,
   (select id from public.clients where cnic = '61101-7788990-8') as tenant_id,
   null::uuid as lease_id, null::uuid as payment_id, null::uuid as invoice_id,
   null::text as lease_no, null::text as receipt_no, null::text as invoice_no,
-  null::text as lease_token, null::text as receipt_token, null::text as invoice_token
+  null::text as lease_token, null::text as receipt_token, null::text as invoice_token,
+  null::text as tenant_token, null::text as owner_token
 from public.units u join public.projects p on p.id = u.project_id and p.code = 'SV'
 where u.status = 'available' order by u.id limit 1;
 grant select, update on fixture to authenticated;
@@ -41,7 +42,14 @@ update fixture f set receipt_no = p.receipt_no from public.rent_payments p where
 
 update fixture set lease_token = pg_temp.issue('lease_agreement', lease_no),
   receipt_token = pg_temp.issue('rent_receipt', receipt_no),
-  invoice_token = pg_temp.issue('rent_invoice', invoice_no);
+  invoice_token = pg_temp.issue('rent_invoice', invoice_no),
+  tenant_token = pg_temp.issue('tenant_statement', replace(lease_no, '-LSE-', '-TST-')),
+  owner_token = pg_temp.issue('owner_statement', replace(lease_no, '-LSE-', '-OST-'));
+
+select is(pg_temp.issue('owner_statement', replace(lease_no, '-LSE-', '-OST-')), owner_token,
+  'reprinting the owner statement retains its token') from fixture;
+select throws_ok($$ select pg_temp.issue('tenant_statement', lease_no) from fixture $$,
+  '22023', null, 'statement reference must include the correct prefix');
 
 select is(pg_temp.issue('rent_receipt', receipt_no), receipt_token, 'reprinting the receipt retains its token') from fixture;
 select throws_ok($$ select pg_temp.issue('rent_invoice','FAKE') $$, '22023', null, 'invoice reference is tied to source');
@@ -54,6 +62,10 @@ select is((select count(*) from public.issued_documents where lease_id = (select
 
 reset role;
 set local role anon;
+select is(public.verify_document(tenant_token)->>'document_type', 'Tenant Statement', 'anon verifies tenant statement') from fixture;
+select is(public.verify_document(owner_token)->>'document_type', 'Owner Statement', 'anon verifies owner statement') from fixture;
+select ok(not (public.verify_document(tenant_token) ? 'amount'), 'tenant statement verification omits amounts') from fixture;
+select ok(not (public.verify_document(owner_token) ? 'amount'), 'owner statement verification omits amounts') from fixture;
 select is(public.verify_document(receipt_token)->>'document_type', 'Rent Receipt', 'anon verifies receipt') from fixture;
 select is(public.verify_document(invoice_token)->>'document_type', 'Rent Invoice', 'anon verifies invoice') from fixture;
 select is(public.verify_document(lease_token)->>'document_type', 'Lease Summary', 'anon verifies lease') from fixture;
