@@ -3,7 +3,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { createElement } from "react";
 import { z } from "zod";
-import { getLease, getLeaseActivity } from "@/features/rentals/queries";
+import { getLease, getLeaseActivity, getRentReceiptChargeNotes } from "@/features/rentals/queries";
 import { getCurrentUser } from "@/lib/auth/session";
 import { todayPK } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -29,8 +29,9 @@ async function loadRentalDocument(type: RentalDocument["type"], id: string) {
   if (type === "rent_receipt") {
     const { data: payment, error } = await supabase.from("v_rent_payment_totals").select("*").eq("id", id).maybeSingle();
     if (error) throw error;
-    return payment?.lease_id && payment.receipt_no
-      ? { leaseId: payment.lease_id, refNo: payment.receipt_no, document: { type, payment } as const } : null;
+    if (!payment?.lease_id || !payment.receipt_no) return null;
+    const chargeNotes = await getRentReceiptChargeNotes(id);
+    return { leaseId: payment.lease_id, refNo: payment.receipt_no, document: { type, payment, chargeNotes } as const };
   }
   if (type === "rent_invoice") {
     const { data: invoice, error } = await supabase.from("v_rent_invoice_balances").select("*").eq("id", id).maybeSingle();

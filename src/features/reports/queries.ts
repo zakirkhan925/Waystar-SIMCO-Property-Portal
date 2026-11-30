@@ -48,21 +48,21 @@ export async function loadReports(filters: ReportFilters) {
     listPaymentReportRows(filters),
     recoverySummary(project),
     readBatches((start, end) => {
-      let query = supabase.from("v_rent_invoice_balances").select("project_id, rent_amount::text, outstanding::text, days_overdue");
+      let query = supabase.from("v_rent_invoice_balances").select("project_id, rent_amount::text, other_charges::text, outstanding::text, days_overdue");
       if (project) query = query.eq("project_id", project);
       if (from !== "any") query = query.gte("due_date", from);
       if (to !== "any") query = query.lte("due_date", to);
       return query.order("id").range(start, end);
     }),
     readBatches((start, end) => {
-      let query = supabase.from("v_rent_payment_totals").select("project_id, rent_collected::text, commission_earned::text");
+      let query = supabase.from("v_rent_payment_totals").select("project_id, rent_collected::text, charges_collected::text, commission_earned::text");
       if (project) query = query.eq("project_id", project);
       if (from !== "any") query = query.gte("effective_date", from);
       if (to !== "any") query = query.lte("effective_date", to);
       return query.order("id").range(start, end);
     }),
     readBatches((start, end) => {
-      let query = supabase.from("v_lease_ledger").select("project_id, owed_to_landlord::text");
+      let query = supabase.from("v_lease_ledger").select("project_id, owed_to_landlord::text, waystar_revenue::text");
       if (project) query = query.eq("project_id", project);
       return query.order("lease_id").range(start, end);
     }),

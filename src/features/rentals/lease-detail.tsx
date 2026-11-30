@@ -12,7 +12,7 @@ import type { Enums } from "@/types/database";
 import { LeaseAction } from "./lease-actions";
 import { paymentModeLabels } from "./terms";
 import type { getLeaseActivity, Lease } from "./queries";
-import { nextRentIncrease } from "./terms";
+import { nextRentIncrease, tenantCommissionAmount } from "./terms";
 
 const eventLabels: Record<Enums<"lease_event_type">, string> = {
   created: "Lease created", expired: "Lease expired", terminated: "Lease terminated", renewed: "Lease renewed",
@@ -52,8 +52,15 @@ export function LeaseOverview({ lease }: { lease: Lease }) {
     ["Tenant", <ClientLink key="tenant" id={lease.tenant_client_id} name={lease.tenant_name} />],
     ["Lease term", `${formatDate(lease.start_date)} to ${formatDate(lease.end_date)}`],
     ["Current rent", formatPKR(lease.current_rent)],
-    ["Commission", lease.commission_type === "fixed"
+    ["Landlord commission", lease.commission_type === "fixed"
       ? `${formatPKR(lease.commission_amount)} (one-time)` : `${lease.commission_pct}%`],
+    ["Tenant commission", lease.tenant_commission_type === "none" ? "None" : formatPKR(tenantCommissionAmount(
+      lease.tenant_commission_type, lease.monthly_rent, lease.tenant_commission_pct, lease.tenant_commission_amount,
+    ))],
+    ...(lease.renewed_from_id ? [
+      ["Renewal admin & documentation charges — tenant", formatPKR(lease.renewal_charge_tenant)],
+      ["Renewal admin & documentation charges — landlord", formatPKR(lease.renewal_charge_landlord)],
+    ] as const : []),
     ["Next increase", increase ? `${formatDate(increase)} (${lease.increment_pct}%)` : "—"],
     ["Rent due day", String(lease.rent_due_day)],
     ["Agreed deposit", formatPKR(lease.security_deposit)],
@@ -96,13 +103,19 @@ export function LeaseDetail({ lease, activity, manager, money }: {
         </TabsList>
 
         <TabsContent value="invoices" className="mt-4">
-          <Records columns={["Invoice", "Period", "Due", "Rent", "Penalty", "Waived", "Paid", "Balance", "Status", ...(manager ? ["Actions"] : [])]}
+          <Records columns={["Invoice", "Period", "Due", "Rent", "Other charges", "Penalty", "Waived", "Paid", "Balance", "Status", ...(manager ? ["Actions"] : [])]}
             empty="No rent invoices yet." rows={invoices.flatMap((invoice) => {
               const id = invoice.id;
               if (!id) return [];
               return [{ id, cells: [
                 <a key="pdf" className="font-medium hover:underline" href={`/api/pdf/rent-invoice/${id}`} target="_blank" rel="noopener noreferrer">{invoice.invoice_no}</a>,
                 formatDate(invoice.period), formatDate(invoice.due_date), formatPKR(invoice.rent_amount),
+                <div key="charges">
+                  {formatPKR(invoice.other_charges)}
+                  {invoice.other_charges_note && <p className="max-w-64 whitespace-normal text-xs text-muted-foreground">
+                    {invoice.other_charges_note}
+                  </p>}
+                </div>,
                 formatPKR(invoice.late_fee), formatPKR(invoice.waived_amount), formatPKR(invoice.amount_paid),
                 formatPKR(invoice.outstanding), toDecimal(invoice.outstanding).isZero() ? "Paid" :
                   invoice.days_overdue ? `Overdue (${invoice.days_overdue} days)` : "Due",
@@ -156,6 +169,9 @@ export function LeaseDetail({ lease, activity, manager, money }: {
             <StatCard label="Rent collected" value={formatPKR(ledger.rent_collected)} />
             <StatCard label="Deposit held" value={formatPKR(ledger.deposit_held)} />
             <StatCard label="Commission earned" value={formatPKR(ledger.commission_earned)} />
+            {lease.renewed_from_id && <StatCard label="Landlord renewal charge"
+              value={formatPKR(toDecimal(0).minus(lease.renewal_charge_landlord))} hint="Deducted from the landlord balance" />}
+            <StatCard label="Waystar revenue" value={formatPKR(ledger.waystar_revenue)} />
             <StatCard label="Paid out" value={formatPKR(ledger.paid_out)} />
             <StatCard label="Owed to landlord" value={formatPKR(ledger.owed_to_landlord)} />
           </div>

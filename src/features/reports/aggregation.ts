@@ -87,30 +87,35 @@ export function aggregateRefunds(refunds: { refund_status: Enums<"refund_status"
 }
 
 export function aggregateRentals(projects: Project[], records: {
-  invoices: { project_id: string | null; rent_amount: MoneyInput; outstanding: MoneyInput; days_overdue: number | null }[];
-  payments: { project_id: string | null; rent_collected: MoneyInput; commission_earned: MoneyInput }[];
-  balances: { project_id: string | null; owed_to_landlord: MoneyInput }[];
+  invoices: { project_id: string | null; rent_amount: MoneyInput; other_charges: MoneyInput; outstanding: MoneyInput; days_overdue: number | null }[];
+  payments: { project_id: string | null; rent_collected: MoneyInput; charges_collected: MoneyInput; commission_earned: MoneyInput }[];
+  balances: { project_id: string | null; owed_to_landlord: MoneyInput; waystar_revenue: MoneyInput }[];
 }) {
   const groups = new Map(projects.map(({ id, name }) => [id, {
     name, billed: toDecimal(0), collected: toDecimal(0), overdue: toDecimal(0),
-    commission: toDecimal(0), owed: toDecimal(0),
+    commission: toDecimal(0), owed: toDecimal(0), chargesBilled: toDecimal(0),
+    chargesCollected: toDecimal(0), revenue: toDecimal(0),
   }]));
 
   for (const invoice of records.invoices) {
     const group = groups.get(invoice.project_id ?? "");
     if (!group) continue;
     group.billed = group.billed.plus(toDecimal(invoice.rent_amount));
+    group.chargesBilled = group.chargesBilled.plus(toDecimal(invoice.other_charges));
     if ((invoice.days_overdue ?? 0) > 0) group.overdue = group.overdue.plus(toDecimal(invoice.outstanding));
   }
   for (const payment of records.payments) {
     const group = groups.get(payment.project_id ?? "");
     if (!group) continue;
     group.collected = group.collected.plus(toDecimal(payment.rent_collected));
+    group.chargesCollected = group.chargesCollected.plus(toDecimal(payment.charges_collected));
     group.commission = group.commission.plus(toDecimal(payment.commission_earned));
   }
   for (const balance of records.balances) {
     const group = groups.get(balance.project_id ?? "");
-    if (group) group.owed = group.owed.plus(toDecimal(balance.owed_to_landlord));
+    if (!group) continue;
+    group.owed = group.owed.plus(toDecimal(balance.owed_to_landlord));
+    group.revenue = group.revenue.plus(toDecimal(balance.waystar_revenue));
   }
   return [...groups.values()];
 }

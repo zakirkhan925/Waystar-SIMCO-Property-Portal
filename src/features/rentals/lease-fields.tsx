@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Constants } from "@/types/database";
 import { todayPK } from "@/lib/dates";
-import { paymentModeLabels } from "./terms";
+import { formatPKR, parseMoney } from "@/lib/money";
+import { paymentModeLabels, tenantCommissionAmount } from "./terms";
 
 export type Option = { value: string; label: string };
 export type Field = {
@@ -56,7 +57,7 @@ export function CommissionFields({ type: initialType, percent, amount }: {
   const [percentage, setPercentage] = useState(percent);
   const [fixedAmount, setFixedAmount] = useState(amount ?? "");
   return <>
-    <RentalField field={{ name: "commission_type", label: "Commission type", value: type,
+    <RentalField field={{ name: "commission_type", label: "Landlord commission", value: type,
       options: [{ value: "percent", label: "Percentage" }, { value: "fixed", label: "Fixed amount" }] }}
       onChange={setType} />
     {type === "fixed"
@@ -65,6 +66,36 @@ export function CommissionFields({ type: initialType, percent, amount }: {
       : <RentalField key="percent" field={{ name: "commission_pct", label: "Commission (%)",
         type: "money", value: percentage }} onChange={setPercentage} />}
   </>;
+}
+
+export function TenantCommissionFields({ type: initialType, percent, amount, startingRent }: {
+  type?: string; percent?: string; amount?: string; startingRent: string;
+}) {
+  const [type, setType] = useState(initialType ?? "none");
+  const [percentage, setPercentage] = useState(percent ?? "");
+  const [fixedAmount, setFixedAmount] = useState(amount ?? "");
+  const total = tenantCommissionAmount(type, parseMoney(startingRent), parseMoney(percentage), parseMoney(fixedAmount));
+  return <>
+    <RentalField field={{ name: "tenant_commission_type", label: "Tenant commission", value: type, options: [
+      { value: "none", label: "None" },
+      { value: "percent", label: "Percentage of one month's rent" },
+      { value: "fixed", label: "Fixed amount" },
+    ] }} onChange={setType} />
+    {type === "percent" && <RentalField key="percent" field={{ name: "tenant_commission_pct",
+      label: "Tenant commission (%)", type: "money", value: percentage }} onChange={setPercentage} />}
+    {type === "fixed" && <RentalField key="fixed" field={{ name: "tenant_commission_amount",
+      label: "Tenant commission (PKR)", type: "money", value: fixedAmount }} onChange={setFixedAmount} />}
+    <p className="text-sm text-muted-foreground sm:col-span-2" aria-live="polite">
+      Tenant commission on first bill {formatPKR(total)}
+    </p>
+  </>;
+}
+
+export function renewalChargeFields(tenant = "0", landlord = "0"): Field[] {
+  return [
+    { name: "renewal_charge_tenant", label: "Renewal admin & documentation charges — tenant", type: "money", value: tenant },
+    { name: "renewal_charge_landlord", label: "Renewal admin & documentation charges — landlord", type: "money", value: landlord },
+  ];
 }
 
 export const paymentModeField: Field = {

@@ -94,6 +94,15 @@ export async function getLeaseActivity(id: string) {
   return { invoices, payments, deposits, payouts, events, ledger: ledger.data };
 }
 
+export async function getRentReceiptChargeNotes(paymentId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("rent_payment_allocations")
+    .select("rent_invoices(other_charges_note)")
+    .eq("rent_payment_id", paymentId).eq("component", "charge").order("id");
+  if (error) throw error;
+  return data.flatMap((row) => row.rent_invoices?.other_charges_note ? [row.rent_invoices.other_charges_note] : []);
+}
+
 export async function getLeaseOptions() {
   const supabase = await createClient();
   const [agents, dealers, defaults] = await Promise.all([

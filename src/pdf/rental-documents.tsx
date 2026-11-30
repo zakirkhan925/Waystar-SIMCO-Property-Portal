@@ -14,12 +14,19 @@ export const RENTAL_COMPANY = "Waystar Royco Marketing Pvt Ltd";
 export type RentalDocument =
   | { type: "lease_agreement" }
   | { type: "rent_invoice"; invoice: Tables<"v_rent_invoice_balances"> }
-  | { type: "rent_receipt"; payment: Tables<"v_rent_payment_totals"> }
+  | { type: "rent_receipt"; payment: Tables<"v_rent_payment_totals">; chargeNotes: string[] }
   | { type: "owner_statement" | "tenant_statement"; activity: Awaited<ReturnType<typeof getLeaseActivity>> };
 
-function RentalTable({ title, headers, rows, widths }: {
-  title: string; headers: string[]; rows: string[][]; widths?: number[];
+function RentalTable({ title, headers, rows, widths, notes }: {
+  title: string; headers: string[]; rows: string[][]; widths?: number[]; notes?: (string | null)[];
 }) {
+  if (!rows.length) {
+    return <View wrap={false}>
+      <Text style={s.heading}>{title}</Text>
+      <View style={s.table}><Text style={{ padding: 3 }}>No entries recorded.</Text></View>
+    </View>;
+  }
+
   const cells = headers.map((_, index) => ({
     width: `${widths?.[index] ?? 100 / headers.length}%`,
     padding: 3,
@@ -27,15 +34,19 @@ function RentalTable({ title, headers, rows, widths }: {
   }));
   return (
     <View>
-      <Text minPresenceAhead={36} style={s.heading}>{title}</Text>
+      <Text minPresenceAhead={52} style={s.heading}>{title}</Text>
       <View style={s.table}>
         <View wrap={false} style={[s.tr, { backgroundColor: "#f3f4f6" }]}>
-          {headers.map((heading, index) => <Text key={heading} style={[s.bold, cells[index]]}>{heading}</Text>)}
+          {headers.map((heading, index) => <Text key={heading} style={[s.bold, cells[index], { fontSize: 8 }]}>{heading}</Text>)}
         </View>
-        {rows.length === 0 && <Text style={{ padding: 3 }}>No entries recorded.</Text>}
         {rows.map((row, index) => (
-          <View wrap={false} key={index} style={index === rows.length - 1 ? s.trLast : s.tr}>
-            {row.map((value, column) => <Text key={column} style={cells[column]}>{pdfSafe(value)}</Text>)}
+          <View wrap={false} key={index}>
+            <View style={notes?.[index] || index === rows.length - 1 ? s.trLast : s.tr}>
+              {row.map((value, column) => <Text key={column} style={cells[column]}>{pdfSafe(value)}</Text>)}
+            </View>
+            {notes?.[index] && <View style={index === rows.length - 1 ? s.trLast : s.tr}>
+              <Text style={{ padding: 3, fontSize: 8.5 }}>{pdfSafe(notes[index])}</Text>
+            </View>}
           </View>
         ))}
       </View>
@@ -68,13 +79,17 @@ function paymentStatus(payment: Tables<"v_rent_payment_totals">) {
   return "Cleared";
 }
 
+function chargeWithNote(amount: Parameters<typeof formatPKR>[0], note?: string | null) {
+  return [formatPKR(amount), note?.replaceAll("; ", "\n")].filter(Boolean).join("\n");
+}
+
 function RentalStatement({ document, lease, compact }: {
   document: Extract<RentalDocument, { activity: unknown }>; lease: Lease; compact: boolean;
 }) {
   const { deposits, invoices, ledger, payments, payouts } = document.activity;
   const tenant = document.type === "tenant_statement";
   const totals = tenantStatementSummary(ledger, invoices);
-  const owner = ownerStatementSummary(ledger);
+  const owner = ownerStatementSummary(ledger, lease.renewal_charge_landlord);
   const receipts = tenant ? payments : [...payments].sort((a, b) =>
     (a.effective_date ?? "").localeCompare(b.effective_date ?? "")
       || (a.receipt_no ?? "").localeCompare(b.receipt_no ?? ""));
@@ -84,6 +99,7 @@ function RentalStatement({ document, lease, compact }: {
   return <>
     <Particulars compact={compact} heading={tenant ? "TENANT BALANCE" : "OWNER BALANCE"} rows={tenant ? [
       ["Rent billed", formatPKR(totals.billed)],
+      ["Other charges billed", formatPKR(totals.otherCharges)],
       ["Penalties", formatPKR(totals.penalties)],
       ["Waived", formatPKR(totals.waived)],
       ["Paid (cleared receipts)", formatPKR(totals.paid)],
@@ -95,14 +111,17 @@ function RentalStatement({ document, lease, compact }: {
       ["Rent collected", formatPKR(owner.collected)],
       ["Commission earned", formatPKR(owner.commission)],
       ["Commission basis", commission],
+      ["Landlord renewal charge (deduction)", formatPKR(owner.renewalDeduction)],
       ["Deposit held", formatPKR(owner.deposit)],
       ["Payouts made", formatPKR(owner.payouts)],
       ["Balance owed", formatPKR(owner.owed)],
     ]} />
-    {tenant && <RentalTable title="RENT BILLS" widths={[21, 12, 12, 10, 9, 9, 9, 10, 8]}
-      headers={["Bill no.", "Period", "Due date", "Rent", "Penalty", "Waived", "Paid", "Balance", "Status"]}
+    {tenant && <RentalTable title="RENT BILLS" widths={[20, 11, 11, 9, 10, 7, 7, 9, 8, 8]}
+      notes={invoices.map((bill) => bill.other_charges_note)}
+      headers={["Bill no.", "Period", "Due date", "Rent", "Other charges", "Penalty", "Waived", "Paid", "Balance", "Status"]}
       rows={invoices.map((bill) => [
         bill.invoice_no ?? "", formatDate(bill.period), formatDate(bill.due_date), formatPKR(bill.rent_amount),
+        formatPKR(bill.other_charges),
         formatPKR(bill.late_fee), formatPKR(bill.waived_amount), formatPKR(bill.amount_paid), formatPKR(bill.outstanding),
         toDecimal(bill.outstanding).isZero() ? "Paid" : bill.days_overdue ? "Overdue"
           : toDecimal(bill.amount_paid).gt(0) ? "Partly paid" : "Due",
@@ -124,7 +143,7 @@ function RentalStatement({ document, lease, compact }: {
         row.reason,
       ])} />
     {tenant
-      ? <Text style={s.heading}>Please report any discrepancy within 15 days.</Text>
+      ? <Text>Please report any discrepancy within 15 days.</Text>
       : <RentalTable title="PAYOUTS" headers={["Paid on", "Mode", "Reference", "Amount", "Status"]}
         rows={payouts.map((payout) => [
           formatDate(payout.paid_on), paymentModeLabels[payout.mode], payout.reference_no,
@@ -161,13 +180,18 @@ export function RentalDocumentPdf({ ctx, lease, document }: {
 
         {document.type === "rent_invoice" && <Particulars compact={compact} heading="RENT INVOICE" rows={[
           ["Billing period", formatDate(document.invoice.period)], ["Due on", formatDate(document.invoice.due_date)],
-          ["Rent", formatPKR(document.invoice.rent_amount)], ["Late penalty", formatPKR(document.invoice.late_fee)],
+          ["Rent", formatPKR(document.invoice.rent_amount)],
+          ["Other charges", chargeWithNote(document.invoice.other_charges, document.invoice.other_charges_note)],
+          ["Late penalty", formatPKR(document.invoice.late_fee)],
           ["Waived", formatPKR(document.invoice.waived_amount)], ["Total billed", formatPKR(document.invoice.amount_due)],
           ["Paid", formatPKR(document.invoice.amount_paid)], ["Outstanding", formatPKR(document.invoice.outstanding)],
         ]} />}
 
         {document.type === "rent_receipt" && <Particulars compact={compact} heading="PAYMENT DETAILS" rows={[
-          ["Amount received", formatPKR(document.payment.amount)], ["Received on", formatDate(document.payment.received_on)],
+          ["Amount received", formatPKR(document.payment.amount)],
+          ["Other charges paid", formatPKR(document.payment.charges_collected)],
+          ...(document.chargeNotes.length ? [["Billed charges", document.chargeNotes.join("\n").replaceAll("; ", "\n")] as [string, string]] : []),
+          ["Received on", formatDate(document.payment.received_on)],
           ["Payment mode", document.payment.mode ? paymentModeLabels[document.payment.mode] : null],
           ...(document.payment.bank_name ? [["Bank", document.payment.bank_name] as [string, string]] : []),
           ...(document.payment.instrument_no ? [["Instrument no.", document.payment.instrument_no] as [string, string]] : []),

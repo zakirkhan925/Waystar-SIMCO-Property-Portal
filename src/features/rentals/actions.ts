@@ -69,7 +69,9 @@ export async function changeLease(leaseId: string, input: unknown): Promise<Acti
       case "edit": {
         const { reason, ...terms } = v;
         return supabase.rpc("update_lease", { p_lease: leaseId, p_reason: reason,
-          p: { ...terms, commission_amount: terms.commission_amount ?? null } });
+          p: { ...terms, commission_amount: terms.commission_amount ?? null,
+            tenant_commission_pct: terms.tenant_commission_pct ?? null,
+            tenant_commission_amount: terms.tenant_commission_amount ?? null } });
       }
       case "renew": {
         const { data, error } = await supabase.rpc("renew_lease", { p: { ...v, lease_id: leaseId } });

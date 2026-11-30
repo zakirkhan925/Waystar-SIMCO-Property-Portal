@@ -63,8 +63,13 @@ export function reportTables({ projects, collections, recoveries, refunds, renta
     {
       id: "rentals", title: "Rentals",
       headers: ["Project", "Rent billed in period (PKR)", "Rent collected in period (PKR)",
-        "Overdue today on period invoices (PKR)", "Commission earned in period (PKR)", "Owed to landlords today (PKR)"],
-      rows: rentals.map((row) => [row.name, row.billed, row.collected, row.overdue, row.commission, row.owed]),
+        "Other charges billed in period (PKR)", "Other charges collected in period (PKR)",
+        "Overdue today on period invoices (PKR)", "Commission earned in period (PKR)",
+        "Owed to landlords today (PKR)", "Waystar revenue to date (PKR)"],
+      rows: rentals.map((row) => [
+        row.name, row.billed, row.collected, row.chargesBilled, row.chargesCollected,
+        row.overdue, row.commission, row.owed, row.revenue,
+      ]),
     },
   ];
 }

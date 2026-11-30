@@ -11,12 +11,12 @@ import { searchClients } from "@/features/sales/actions";
 import { formatDate } from "@/lib/dates";
 import { formatPKR, parseMoney } from "@/lib/money";
 import { changeLease, createLease } from "./actions";
-import { CommissionFields, RentalField, termFields, type Option } from "./lease-fields";
+import { CommissionFields, RentalField, renewalChargeFields, TenantCommissionFields, termFields, type Option } from "./lease-fields";
 import { leaseChangeSchema, leaseSchema } from "./schemas";
-import { rentSchedule } from "./terms";
+import { rentSchedule, tenantCommissionAmount } from "./terms";
 
 export function LeaseWizard({ unitId, landlords, agents, dealers, increment, commission, edit }: {
-  edit?: { id: string; values: Record<string, string>; tenant: { id: string; full_name: string } };
+  edit?: { id: string; renewed: boolean; values: Record<string, string>; tenant: { id: string; full_name: string } };
   unitId: string; landlords: Option[]; agents: Option[]; dealers: Option[]; increment: string; commission: string;
 }) {
   const router = useRouter();
@@ -25,6 +25,7 @@ export function LeaseWizard({ unitId, landlords, agents, dealers, increment, com
   const [tenant, setTenant] = useState<{ id: string; full_name: string } | null>(edit?.tenant ?? null);
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof searchClients>>>([]);
   const [formValues, setFormValues] = useState<Record<string, string>>(edit?.values ?? {});
+  const [startingRent, setStartingRent] = useState(edit?.values.monthly_rent ?? "");
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -72,6 +73,10 @@ export function LeaseWizard({ unitId, landlords, agents, dealers, increment, com
         <CardHeader><CardTitle>Review lease and rent schedule</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm">{tenant?.full_name} · {formatDate(draft.start_date)} to {formatDate(draft.end_date)}</p>
+          <p className="text-sm">Tenant commission on first bill {formatPKR(tenantCommissionAmount(
+            draft.tenant_commission_type, parseMoney(draft.monthly_rent),
+            parseMoney(draft.tenant_commission_pct ?? ""), parseMoney(draft.tenant_commission_amount ?? ""),
+          ))}</p>
           <p className="text-sm text-muted-foreground">First 24 months. Billing stops at the end of the lease.</p>
           <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {months.map((month) => (
@@ -130,9 +135,13 @@ export function LeaseWizard({ unitId, landlords, agents, dealers, increment, com
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {termFields({ increment_pct: increment, ...formValues }).map((field) =>
-              <RentalField key={field.name} field={field} />)}
+              <RentalField key={field.name} field={field} onChange={field.name === "monthly_rent" ? setStartingRent : undefined} />)}
             <CommissionFields type={formValues.commission_type} percent={formValues.commission_pct ?? commission}
               amount={formValues.commission_amount} />
+            <TenantCommissionFields type={formValues.tenant_commission_type} percent={formValues.tenant_commission_pct}
+              amount={formValues.tenant_commission_amount} startingRent={startingRent} />
+            {edit?.renewed && renewalChargeFields(formValues.renewal_charge_tenant, formValues.renewal_charge_landlord)
+              .map((field) => <RentalField key={field.name} field={field} />)}
             <RentalField field={{ name: "agent_id", label: "Agent", required: false, value: formValues.agent_id,
               options: [{ value: "", label: "No agent" }, ...agents] }} />
             <RentalField field={{ name: "dealer_id", label: "Dealer", required: false, value: formValues.dealer_id,

@@ -53,14 +53,19 @@ describe("report aggregation", () => {
   it("reconciles each project's billed rent, overdue invoices and live landlord balances", () => {
     const [a, b] = aggregateRentals(projects, {
       invoices: [
-        { project_id: "a", rent_amount: "50000.10", outstanding: "40000.10", days_overdue: 5 },
-        { project_id: "a", rent_amount: "50000.20", outstanding: "50000.20", days_overdue: 0 },
+        { project_id: "a", rent_amount: "50000.10", other_charges: "500.25", outstanding: "40000.10", days_overdue: 5 },
+        { project_id: "a", rent_amount: "50000.20", other_charges: "0", outstanding: "50000.20", days_overdue: 0 },
       ],
-      payments: [{ project_id: "a", rent_collected: "10000.00", commission_earned: "500.00" }],
-      balances: [{ project_id: "a", owed_to_landlord: "9500.00" }, { project_id: "b", owed_to_landlord: "-500.00" }],
+      payments: [{ project_id: "a", rent_collected: "10000.00", charges_collected: "250.12", commission_earned: "500.00" }],
+      balances: [
+        { project_id: "a", owed_to_landlord: "9500.00", waystar_revenue: "750.12" },
+        { project_id: "b", owed_to_landlord: "-500.00", waystar_revenue: "500.00" },
+      ],
     });
     expect([a.billed, a.collected, a.overdue, a.commission, a.owed].map((value) => value.toFixed(2)))
       .toEqual(["100000.30", "10000.00", "40000.10", "500.00", "9500.00"]);
+    expect([a.chargesBilled, a.chargesCollected, a.revenue, b.revenue].map((value) => value.toFixed(2)))
+      .toEqual(["500.25", "250.12", "750.12", "500.00"]);
     expect(b.billed.toFixed(2)).toBe("0.00");
     expect(b.owed.toFixed(2)).toBe("-500.00");
   });

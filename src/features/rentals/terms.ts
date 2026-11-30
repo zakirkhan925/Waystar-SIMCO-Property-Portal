@@ -16,6 +16,11 @@ export function rentSchedule(start: string, monthlyRent: MoneyInput, increment: 
   }));
 }
 
+export function tenantCommissionAmount(type: string, startingRent: MoneyInput, percent: MoneyInput, fixed: MoneyInput) {
+  if (type === "percent") return toDecimal(startingRent).mul(toDecimal(percent)).div(100).toDecimalPlaces(2);
+  return type === "fixed" ? toDecimal(fixed) : toDecimal(0);
+}
+
 export function landlordBalance(collected: MoneyInput, commission: MoneyInput, payouts: MoneyInput) {
   return toDecimal(collected).minus(toDecimal(commission)).minus(toDecimal(payouts));
 }
