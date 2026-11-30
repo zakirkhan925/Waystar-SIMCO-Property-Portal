@@ -231,7 +231,7 @@ select public.update_lease(lease_id, '{"tenant_commission_type":"fixed","tenant_
 select is((select array[other_charges,amount_due] from public.v_rent_invoice_balances where id = (select invoice_id from fixture)),
   array[30000,60000]::numeric[], 'editing fixed tenant commission recomputes the first bill');
 select ok((select other_charges_note from public.rent_invoices where id = (select invoice_id from fixture)) like
-  'Commission:%Renewal admin & documentation charges:%', 'first bill identifies both charges');
+  'Tenant commission: Rs %Renewal admin & documentation charges: Rs %', 'first bill identifies both charges');
 select throws_ok($$ select public.update_lease(lease_id, '{"tenant_commission_type":"none",
   "tenant_commission_amount":null,"renewal_charge_tenant":0}', 'Remove charges') from fixture $$,
   'P0001', 'Other charges cannot be lower than the amount already paid against them', 'paid charges cannot be removed');
