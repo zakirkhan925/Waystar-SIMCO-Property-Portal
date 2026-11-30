@@ -625,14 +625,14 @@ isOneToOne: false
                   ]
                 },"leases": {
                   Row: {
-                    "agent_id": string | null,"agreement_no": string,"commission_amount": number | null,"commission_pct": number,"commission_type": string,"created_at": string,"created_by": string | null,"current_rent": number,"dealer_id": string | null,"end_date": string,"id": string,"increment_pct": number,"landlord_client_id": string | null,"monthly_rent": number,"notes": string | null,"project_id": string,"renewed_from_id": string | null,"rent_due_day": number,"security_deposit": number,"start_date": string,"status": Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on": string | null,"termination_reason": string | null,"unit_id": string,"updated_at": string
+                    "agent_id": string | null,"agreement_no": string,"commission_amount": number | null,"commission_pct": number,"commission_type": string,"created_at": string,"created_by": string | null,"current_rent": number,"dealer_id": string | null,"end_date": string,"id": string,"increment_pct": number,"landlord_client_id": string | null,"monthly_rent": number,"notes": string | null,"project_id": string,"renewal_charge_landlord": number,"renewal_charge_tenant": number,"renewed_from_id": string | null,"rent_due_day": number,"security_deposit": number,"start_date": string,"status": Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"tenant_commission_amount": number | null,"tenant_commission_pct": number | null,"tenant_commission_type": string,"terminated_on": string | null,"termination_reason": string | null,"unit_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id"?: string | null,"agreement_no": string,"commission_amount"?: number | null,"commission_pct": number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent": number,"dealer_id"?: string | null,"end_date": string,"id"?: string,"increment_pct": number,"landlord_client_id"?: string | null,"monthly_rent": number,"notes"?: string | null,"project_id": string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date": string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id": string,"updated_at"?: string
+                    "agent_id"?: string | null,"agreement_no": string,"commission_amount"?: number | null,"commission_pct": number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent": number,"dealer_id"?: string | null,"end_date": string,"id"?: string,"increment_pct": number,"landlord_client_id"?: string | null,"monthly_rent": number,"notes"?: string | null,"project_id": string,"renewal_charge_landlord"?: number,"renewal_charge_tenant"?: number,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date": string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id": string,"tenant_commission_amount"?: number | null,"tenant_commission_pct"?: number | null,"tenant_commission_type"?: string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string | null,"agreement_no"?: string,"commission_amount"?: number | null,"commission_pct"?: number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent"?: number,"dealer_id"?: string | null,"end_date"?: string,"id"?: string,"increment_pct"?: number,"landlord_client_id"?: string | null,"monthly_rent"?: number,"notes"?: string | null,"project_id"?: string,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date"?: string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id"?: string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id"?: string,"updated_at"?: string
+                    "agent_id"?: string | null,"agreement_no"?: string,"commission_amount"?: number | null,"commission_pct"?: number,"commission_type"?: string,"created_at"?: string,"created_by"?: string | null,"current_rent"?: number,"dealer_id"?: string | null,"end_date"?: string,"id"?: string,"increment_pct"?: number,"landlord_client_id"?: string | null,"monthly_rent"?: number,"notes"?: string | null,"project_id"?: string,"renewal_charge_landlord"?: number,"renewal_charge_tenant"?: number,"renewed_from_id"?: string | null,"rent_due_day"?: number,"security_deposit"?: number,"start_date"?: string,"status"?: Database["public"]['Enums']["lease_status"],"tenant_client_id"?: string,"tenant_commission_amount"?: number | null,"tenant_commission_pct"?: number | null,"tenant_commission_type"?: string,"terminated_on"?: string | null,"termination_reason"?: string | null,"unit_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1063,14 +1063,14 @@ isOneToOne: false
                   ]
                 },"rent_invoices": {
                   Row: {
-                    "amount_due": number | null,"created_at": string,"created_by": string | null,"due_date": string,"id": string,"invoice_no": string,"late_fee": number,"lease_id": string,"period": string,"rent_amount": number,"waived_amount": number
+                    "amount_due": number | null,"created_at": string,"created_by": string | null,"due_date": string,"id": string,"invoice_no": string,"late_fee": number,"lease_id": string,"other_charges": number,"other_charges_note": string | null,"period": string,"rent_amount": number,"waived_amount": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_due"?: never,"created_at"?: string,"created_by"?: string | null,"due_date": string,"id"?: string,"invoice_no": string,"late_fee"?: number,"lease_id": string,"period": string,"rent_amount": number,"waived_amount"?: number
+                    "amount_due"?: never,"created_at"?: string,"created_by"?: string | null,"due_date": string,"id"?: string,"invoice_no": string,"late_fee"?: number,"lease_id": string,"other_charges"?: number,"other_charges_note"?: string | null,"period": string,"rent_amount": number,"waived_amount"?: number
                   }
                   Update: {
-                    "amount_due"?: never,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"id"?: string,"invoice_no"?: string,"late_fee"?: number,"lease_id"?: string,"period"?: string,"rent_amount"?: number,"waived_amount"?: number
+                    "amount_due"?: never,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"id"?: string,"invoice_no"?: string,"late_fee"?: number,"lease_id"?: string,"other_charges"?: number,"other_charges_note"?: string | null,"period"?: string,"rent_amount"?: number,"waived_amount"?: number
                   }
                   Relationships: [
                     {
@@ -1516,7 +1516,7 @@ isOneToOne: false
           Views: {
             "v_lease_ledger": {
                   Row: {
-                    "commission_earned": number | null,"deposit_held": number | null,"lease_id": string | null,"outstanding": number | null,"overdue": number | null,"owed_to_landlord": number | null,"paid_out": number | null,"penalties_collected": number | null,"pending_clearance": number | null,"project_id": string | null,"rent_billed": number | null,"rent_collected": number | null
+                    "charges_collected": number | null,"commission_earned": number | null,"deposit_held": number | null,"lease_id": string | null,"outstanding": number | null,"overdue": number | null,"owed_to_landlord": number | null,"paid_out": number | null,"penalties_collected": number | null,"pending_clearance": number | null,"project_id": string | null,"rent_billed": number | null,"rent_collected": number | null,"waystar_revenue": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1658,7 +1658,7 @@ isOneToOne: false
                   ]
                 },"v_rent_invoice_balances": {
                   Row: {
-                    "amount_due": number | null,"amount_paid": number | null,"created_at": string | null,"created_by": string | null,"days_overdue": number | null,"due_date": string | null,"id": string | null,"invoice_no": string | null,"late_fee": number | null,"lease_id": string | null,"outstanding": number | null,"period": string | null,"project_id": string | null,"rent_amount": number | null,"waived_amount": number | null
+                    "amount_due": number | null,"amount_paid": number | null,"created_at": string | null,"created_by": string | null,"days_overdue": number | null,"due_date": string | null,"id": string | null,"invoice_no": string | null,"late_fee": number | null,"lease_id": string | null,"other_charges": number | null,"other_charges_note": string | null,"outstanding": number | null,"period": string | null,"project_id": string | null,"rent_amount": number | null,"waived_amount": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1702,7 +1702,7 @@ isOneToOne: false
                   ]
                 },"v_rent_payment_totals": {
                   Row: {
-                    "amount": number | null,"bank_name": string | null,"bounced_reason": string | null,"cleared_on": string | null,"commission_earned": number | null,"created_at": string | null,"created_by": string | null,"effective_date": string | null,"id": string | null,"instrument_date": string | null,"instrument_no": string | null,"instrument_status": Database["public"]['Enums']["instrument_status"] | null,"lease_id": string | null,"mode": Database["public"]['Enums']["payment_mode"] | null,"notes": string | null,"penalties_collected": number | null,"project_id": string | null,"receipt_no": string | null,"received_on": string | null,"rent_collected": number | null,"reversal_reason": string | null,"reversed_at": string | null,"reversed_by": string | null,"status": Database["public"]['Enums']["record_status"] | null
+                    "amount": number | null,"bank_name": string | null,"bounced_reason": string | null,"charges_collected": number | null,"cleared_on": string | null,"commission_earned": number | null,"created_at": string | null,"created_by": string | null,"effective_date": string | null,"id": string | null,"instrument_date": string | null,"instrument_no": string | null,"instrument_status": Database["public"]['Enums']["instrument_status"] | null,"lease_id": string | null,"mode": Database["public"]['Enums']["payment_mode"] | null,"notes": string | null,"penalties_collected": number | null,"project_id": string | null,"receipt_no": string | null,"received_on": string | null,"rent_collected": number | null,"reversal_reason": string | null,"reversed_at": string | null,"reversed_by": string | null,"status": Database["public"]['Enums']["record_status"] | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1945,12 +1945,17 @@ isOneToOne: false
 "monthly_rent": number,
 "notes": string | null,
 "project_id": string,
+"renewal_charge_landlord": number,
+"renewal_charge_tenant": number,
 "renewed_from_id": string | null,
 "rent_due_day": number,
 "security_deposit": number,
 "start_date": string,
 "status": Database["public"]['Enums']["lease_status"],
 "tenant_client_id": string,
+"tenant_commission_amount": number | null,
+"tenant_commission_pct": number | null,
+"tenant_commission_type": string,
 "terminated_on": string | null,
 "termination_reason": string | null,
 "unit_id": string,
@@ -2185,12 +2190,17 @@ isOneToOne: false
 "monthly_rent": number,
 "notes": string | null,
 "project_id": string,
+"renewal_charge_landlord": number,
+"renewal_charge_tenant": number,
 "renewed_from_id": string | null,
 "rent_due_day": number,
 "security_deposit": number,
 "start_date": string,
 "status": Database["public"]['Enums']["lease_status"],
 "tenant_client_id": string,
+"tenant_commission_amount": number | null,
+"tenant_commission_pct": number | null,
+"tenant_commission_type": string,
 "terminated_on": string | null,
 "termination_reason": string | null,
 "unit_id": string,
@@ -2315,12 +2325,17 @@ isOneToOne: false
 "monthly_rent": number,
 "notes": string | null,
 "project_id": string,
+"renewal_charge_landlord": number,
+"renewal_charge_tenant": number,
 "renewed_from_id": string | null,
 "rent_due_day": number,
 "security_deposit": number,
 "start_date": string,
 "status": Database["public"]['Enums']["lease_status"],
 "tenant_client_id": string,
+"tenant_commission_amount": number | null,
+"tenant_commission_pct": number | null,
+"tenant_commission_type": string,
 "terminated_on": string | null,
 "termination_reason": string | null,
 "unit_id": string,

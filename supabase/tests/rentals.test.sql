@@ -197,5 +197,54 @@ select is((select count(*) from public.v_lease_party_names), 1::bigint,
 select ok((select tenant_name is not null and landlord_name is not null from public.v_lease_party_names
   where lease_id = (select lease_id from fixture)), 'assigned agent sees both named parties');
 
+-- A renewed lease can have a tenant commission and two independent renewal shares.
+reset role;
+select pg_temp.login('admin@waystar.test');
+update fixture set lease_id = (public.create_lease(pg_temp.lease_args(owner_id, 1) ||
+  jsonb_build_object('monthly_rent', 30000, 'end_date',
+    date_trunc('month', now() at time zone 'Asia/Karachi')::date - 1,
+    'tenant_commission_type', 'percent', 'tenant_commission_pct', 50))).id;
+update fixture f set invoice_id = (select id from public.rent_invoices where lease_id = f.lease_id order by period limit 1);
+select is((select array[other_charges, amount_due] from public.rent_invoices where id = (select invoice_id from fixture)),
+  array[15000,45000]::numeric[], '50 percent tenant commission is charged on the first bill');
+select public.add_rent_penalty(invoice_id, 1000, 'Manual penalty') from fixture;
+update fixture set payment_id = pg_temp.pay('cash', 45000);
+select is((select array_agg(component || ':' || amount order by component)
+  from public.rent_payment_allocations where rent_payment_id = (select payment_id from fixture)),
+  array['charge:15000.00','rent:30000.00'], 'payment settles rent and charges before the penalty');
+select is((select array[rent_collected, commission_earned, charges_collected, waystar_revenue]
+  from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  array[30000,1500,15000,16500]::numeric[], 'tenant commission contributes to revenue and leaves the rent base intact');
+
+update fixture set lease_id = (public.renew_lease(jsonb_build_object('lease_id', lease_id,
+  'start_date', date_trunc('month', now() at time zone 'Asia/Karachi')::date,
+  'end_date', (now() at time zone 'Asia/Karachi')::date + 90,
+  'renewal_charge_tenant', 10000, 'renewal_charge_landlord', 5000))).id;
+update fixture f set invoice_id = (select id from public.rent_invoices where lease_id = f.lease_id order by period limit 1);
+select is((select other_charges from public.rent_invoices where id = (select invoice_id from fixture)),
+  10000::numeric, 'renewal first bill carries the tenant share only');
+select pg_temp.pay('cash', 40000);
+select is((select array[owed_to_landlord, waystar_revenue] from public.v_lease_ledger where lease_id = (select lease_id from fixture)),
+  array[23500,16500]::numeric[], 'landlord renewal charge reduces the owner balance and increases revenue');
+select public.update_lease(lease_id, '{"tenant_commission_type":"fixed","tenant_commission_amount":20000}',
+  'Add fixed commission') from fixture;
+select is((select array[other_charges,amount_due] from public.v_rent_invoice_balances where id = (select invoice_id from fixture)),
+  array[30000,60000]::numeric[], 'editing fixed tenant commission recomputes the first bill');
+select ok((select other_charges_note from public.rent_invoices where id = (select invoice_id from fixture)) like
+  'Commission:%Renewal admin & documentation charges:%', 'first bill identifies both charges');
+select throws_ok($$ select public.update_lease(lease_id, '{"tenant_commission_type":"none",
+  "tenant_commission_amount":null,"renewal_charge_tenant":0}', 'Remove charges') from fixture $$,
+  'P0001', 'Other charges cannot be lower than the amount already paid against them', 'paid charges cannot be removed');
+select public.record_owner_payout(jsonb_build_object('lease_id', lease_id, 'amount', 23500,
+  'paid_on', current_date, 'mode', 'online', 'reference_no', 'RENEWAL')) from fixture;
+select throws_ok($$ select public.update_lease(lease_id, '{"renewal_charge_landlord":5001}', 'Increase deduction') from fixture $$,
+  'P0001', 'The revised landlord balance would be less than the amount already paid out', 'renewal edit protects prior payouts');
+
+reset role;
+select pg_temp.login('viewer@waystar.test');
+select throws_ok($$ select public.update_lease(lease_id, '{"renewal_charge_tenant":5}', 'Change charge') from fixture $$,
+  '42501', null, 'viewer cannot edit renewal charges');
+
+
 select * from finish();
 rollback;

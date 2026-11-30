@@ -134,3 +134,10 @@ goes back to Sold / Available when the lease ends; rent is billed monthly on a d
 2. Percentage commission is earned from each cleared rent payment. Fixed commission is entered by hand for each lease and earned in clearance order up to that one-time amount. Deposits and penalties are excluded.
 3. The landlord owns the security deposit. The balance owed is cleared rent less commission, plus deposits received and adjusted less refunds, less valid payouts.
 4. Staff with lease access can print a Tenant Statement and an Owner Statement for any lease.
+
+### Rentals — tenant commission and renewal charges (30-Nov-2026)
+
+1. Tenant commission is set per lease. It defaults to None and can be a percentage of one month's starting rent or a manually entered fixed amount. Charge it once as “Commission” on the first rent bill.
+2. Enter separate tenant and landlord shares of the renewal admin & documentation charges when renewing a lease. The tenant share appears on the renewed lease's first bill as “Renewal admin & documentation charges”. Deduct the landlord share from what is owed on the renewed lease.
+3. Tenant commission and both renewal charges are revenue for Waystar Royco Marketing Pvt Ltd. They are excluded from rent collected, amounts owed to the landlord and the landlord commission base. On each bill, allocate payments to rent first, then other charges, then penalties.
+4. Continue applying the landlord commission rules above.

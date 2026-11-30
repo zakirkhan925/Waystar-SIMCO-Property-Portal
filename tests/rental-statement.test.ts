@@ -1,10 +1,10 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ownerStatementSummary, tenantStatementSummary } from "@/pdf/rental-statement";
 
 describe("rental statement summaries", () => {
   const ledger = {
     lease_id: "lease", project_id: "project", rent_billed: 200, rent_collected: 125.12,
-    penalties_collected: 4.38, pending_clearance: 200, outstanding: 77.25, overdue: 31.25,
+    penalties_collected: 4.38, charges_collected: 0, waystar_revenue: 34.38, pending_clearance: 200, outstanding: 77.25, overdue: 31.25,
     deposit_held: 100, commission_earned: 30, paid_out: 75, owed_to_landlord: 120.12,
   };
 
