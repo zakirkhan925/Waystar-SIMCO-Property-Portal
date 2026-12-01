@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { todayPK } from "@/lib/dates";
 import { changeLease } from "./actions";
-import { paymentModeField, RentalField, termFields, type Field } from "./lease-fields";
+import { CommissionFields, paymentModeField, RentalField, renewalChargeFields, TenantCommissionFields, termFields, type Field } from "./lease-fields";
 import type { Lease } from "./queries";
 import type { LeaseIntent } from "./schemas";
 
@@ -38,7 +38,10 @@ function actionFields(intent: LeaseIntent, lease?: Lease): Field[] {
       ];
     case "payout":
       return [amount, paymentModeField, { name: "paid_on", label: "Paid on", type: "date", value: today }, reference];
+    case "edit":
+      return [];
     case "terminate":
+      if (lease && lease.start_date > today) return [reason];
       return [{ name: "date", label: "Termination date", type: "date", value: today, max: today }, reason];
     case "clear":
       return [{ name: "date", label: "Cleared on", type: "date", value: today, max: today }];
@@ -56,7 +59,6 @@ function actionFields(intent: LeaseIntent, lease?: Lease): Field[] {
         security_deposit: String(lease.security_deposit),
         rent_due_day: String(lease.rent_due_day),
         increment_pct: String(lease.increment_pct),
-        commission_pct: String(lease.commission_pct),
         notes: lease.notes ?? "",
       }) : [];
   }
@@ -68,11 +70,13 @@ export function LeaseAction({ leaseId, intent, title, target, description, lease
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [startingRent, setStartingRent] = useState(String(lease?.current_rent ?? ""));
   const [pending, startTransition] = useTransition();
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (intent === "terminate" && lease && lease.start_date > todayPK()) values.date = lease.start_date;
     startTransition(async () => {
       const result = await changeLease(leaseId, { ...values, intent, target });
       if (!result.ok) { setError(result.error); return; }
@@ -84,7 +88,7 @@ export function LeaseAction({ leaseId, intent, title, target, description, lease
   }
 
   return (
-    <Dialog open={open} onOpenChange={(value) => { if (!pending) { setOpen(value); setError(""); } }}>
+    <Dialog open={open} onOpenChange={(value) => { if (!pending) { setOpen(value); setError(""); setStartingRent(String(lease?.current_rent ?? "")); } }}>
       <DialogTrigger asChild><Button type="button" variant="outline" size="sm">{title}</Button></DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
@@ -93,11 +97,17 @@ export function LeaseAction({ leaseId, intent, title, target, description, lease
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            {actionFields(intent, lease).map((field) => <RentalField key={field.name} field={field} />)}
+            {actionFields(intent, lease).map((field) => <RentalField key={field.name} field={field}
+              onChange={field.name === "monthly_rent" ? setStartingRent : undefined} />)}
+            {intent === "renew" && lease && <>
+              <CommissionFields type={lease.commission_type} percent={String(lease.commission_pct)} />
+              <TenantCommissionFields startingRent={startingRent} />
+              {renewalChargeFields().map((field) => <RentalField key={field.name} field={field} />)}
+            </>}
           </div>
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="ghost" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => { setOpen(false); setStartingRent(String(lease?.current_rent ?? "")); }}>{title === "Cancel lease" ? "Back" : "Cancel"}</Button>
             <Button type="submit" disabled={pending}>{pending ? "Saving…" : title}</Button>
           </DialogFooter>
         </form>

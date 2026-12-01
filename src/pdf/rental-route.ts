@@ -3,10 +3,9 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { createElement } from "react";
 import { z } from "zod";
-import { getLease } from "@/features/rentals/queries";
+import { getLease, getLeaseActivity, getRentReceiptChargeNotes } from "@/features/rentals/queries";
 import { getCurrentUser } from "@/lib/auth/session";
 import { todayPK } from "@/lib/dates";
-import { readBatches } from "@/lib/query-batches";
 import { createClient } from "@/lib/supabase/server";
 import { layoutFor } from "./letterhead";
 import { loadDocContextBase, loadLetterhead } from "./load";
@@ -18,7 +17,8 @@ const templates = {
   rent_receipt: { title: "RENT RECEIPT", prefix: "RENT" },
   rent_invoice: { title: "RENT INVOICE", prefix: "RINV" },
   lease_agreement: { title: "LEASE SUMMARY", prefix: "LSE" },
-  owner_statement: { title: "OWNER STATEMENT", prefix: "LSE" },
+  owner_statement: { title: "OWNER STATEMENT", prefix: "OST" },
+  tenant_statement: { title: "TENANT STATEMENT", prefix: "TST" },
 };
 
 const refuse = (message: string, status: number) =>
@@ -29,8 +29,9 @@ async function loadRentalDocument(type: RentalDocument["type"], id: string) {
   if (type === "rent_receipt") {
     const { data: payment, error } = await supabase.from("v_rent_payment_totals").select("*").eq("id", id).maybeSingle();
     if (error) throw error;
-    return payment?.lease_id && payment.receipt_no
-      ? { leaseId: payment.lease_id, refNo: payment.receipt_no, document: { type, payment } as const } : null;
+    if (!payment?.lease_id || !payment.receipt_no) return null;
+    const chargeNotes = await getRentReceiptChargeNotes(id);
+    return { leaseId: payment.lease_id, refNo: payment.receipt_no, document: { type, payment, chargeNotes } as const };
   }
   if (type === "rent_invoice") {
     const { data: invoice, error } = await supabase.from("v_rent_invoice_balances").select("*").eq("id", id).maybeSingle();
@@ -38,16 +39,7 @@ async function loadRentalDocument(type: RentalDocument["type"], id: string) {
     return invoice?.lease_id && invoice.invoice_no
       ? { leaseId: invoice.lease_id, refNo: invoice.invoice_no, document: { type, invoice } as const } : null;
   }
-  if (type === "owner_statement") {
-    const [balance, payouts] = await Promise.all([
-      supabase.from("v_lease_ledger").select("*").eq("lease_id", id).maybeSingle(),
-      readBatches((from, to) => supabase.from("owner_payouts").select("*").eq("lease_id", id)
-        .order("paid_on").order("id").range(from, to)),
-    ]);
-    if (balance.error) throw balance.error;
-    return balance.data ? { leaseId: id, refNo: null, document: { type, ledger: balance.data, payouts } as const } : null;
-  }
-  return { leaseId: id, refNo: null, document: { type } as const };
+  return { leaseId: id, refNo: null, document: { type: "lease_agreement" } as const };
 }
 
 export async function rentalPdf(request: NextRequest, type: RentalDocument["type"], id: string) {
@@ -60,13 +52,19 @@ export async function rentalPdf(request: NextRequest, type: RentalDocument["type
     const base = await loadDocContextBase(lease.project_id);
     if (!base) return refuse("The rental project could not be loaded.", 404);
 
-    const refNo = loaded.refNo ?? lease.agreement_no;
-    const verification = type === "owner_statement" ? { verifyUrl: null, qrDataUrl: null } : await issueDocument({
+    const template = templates[type];
+    const isStatement = type === "tenant_statement" || type === "owner_statement";
+    const document: RentalDocument = isStatement
+      ? { type, activity: await getLeaseActivity(lease.id) } : loaded.document;
+    const refNo = isStatement
+      ? (lease.agreement_no.includes("-LSE-") ? lease.agreement_no.replace("-LSE-", `-${template.prefix}-`)
+        : `${template.prefix}-${lease.agreement_no}`)
+      : loaded.refNo ?? lease.agreement_no;
+    const verification = await issueDocument({
       docType: type, refNo, projectId: lease.project_id, leaseId: lease.id,
       rentInvoiceId: type === "rent_invoice" ? id : undefined,
       rentPaymentId: type === "rent_receipt" ? id : undefined,
     });
-    const template = templates[type];
     const layout = layoutFor(request.nextUrl.searchParams.get("mode"), base.settings);
     const ctx = {
       ...base,
@@ -77,11 +75,11 @@ export async function rentalPdf(request: NextRequest, type: RentalDocument["type
     };
     const letterhead = layout.mode === "letterhead" ? await loadLetterhead(base.letterheadPath) : null;
     const pdf = await renderPdf(
-      createElement(RentalDocumentPdf, { ctx, lease, document: loaded.document }) as Parameters<typeof renderPdf>[0],
+      createElement(RentalDocumentPdf, { ctx, lease, document }) as Parameters<typeof renderPdf>[0],
       ctx,
       letterhead,
     );
-    return pdfResponse(pdf, `${type === "owner_statement" ? "owner-statement-" : ""}${refNo}.pdf`);
+    return pdfResponse(pdf, `${refNo}.pdf`);
   } catch (error) {
     console.error("[pdf/rentals]", type, id, error);
     return refuse("The rental document could not be generated. Please try again or contact support.", 500);

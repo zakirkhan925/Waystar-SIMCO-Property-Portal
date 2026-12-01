@@ -14,6 +14,11 @@ export const positiveAmount = money.refine((value) => toDecimal(value).gt(0), "E
 export const reason = z.string().trim().min(1, "Enter a reason.").max(500);
 export const mode = z.enum(Constants.public.Enums.payment_mode);
 const pct = money.refine((value) => toDecimal(value).gte(0) && toDecimal(value).lte(100), "Enter 0 to 100.");
+const nonnegativeAmount = money.refine((value) => toDecimal(value).gte(0), "Enter zero or a positive amount.");
+const renewalCharges = {
+  renewal_charge_tenant: nonnegativeAmount.optional(),
+  renewal_charge_landlord: nonnegativeAmount.optional(),
+};
 const optionalId = z.union([z.uuid(), z.literal("")]).transform((value) => value || null);
 const dates = {
   start_date: z.iso.date(),
@@ -25,18 +30,35 @@ const terms = {
   security_deposit: money.refine((value) => toDecimal(value).gte(0), "Enter zero or a positive amount."),
   rent_due_day: z.coerce.number().int().min(1).max(28),
   increment_pct: pct,
-  commission_pct: pct,
+  commission_type: z.enum(["percent", "fixed"]).default("percent"),
+  commission_pct: pct.default("0.00"),
+  commission_amount: money.refine((value) => toDecimal(value).gte(0), "Enter zero or a positive amount.").optional(),
+
+  tenant_commission_type: z.enum(["none", "percent", "fixed"]).default("none"),
+  tenant_commission_pct: pct.optional(),
+  tenant_commission_amount: nonnegativeAmount.optional(),
   notes: z.string().trim().max(2000),
 };
 
-export const leaseSchema = z.object({
-  ...terms,
-  unit_id: z.uuid(),
+const parties = {
   tenant_client_id: z.uuid("Choose a tenant."),
   landlord_client_id: optionalId,
   agent_id: optionalId,
   dealer_id: optionalId,
-}).refine((value) => value.end_date >= value.start_date, "The end date must be on or after the start date.");
+};
+const validTerm = (value: { start_date: string; end_date: string }) => value.end_date >= value.start_date;
+const validCommission = (value: { commission_type: string; commission_amount?: string }) =>
+  (value.commission_type === "fixed") === (value.commission_amount !== undefined);
+const termError = "The end date must be on or after the start date.";
+const commissionError = "Enter a fixed commission amount for this lease.";
+const validTenantCommission = (value: {
+  tenant_commission_type: string; tenant_commission_pct?: string; tenant_commission_amount?: string;
+}) => (value.tenant_commission_type === "percent") === (value.tenant_commission_pct !== undefined)
+  && (value.tenant_commission_type === "fixed") === (value.tenant_commission_amount !== undefined);
+const tenantCommissionError = "Enter the percentage or fixed amount for the selected tenant commission type.";
+
+export const leaseSchema = z.object({ ...terms, ...parties, unit_id: z.uuid() })
+  .refine(validTerm, termError).refine(validCommission, commissionError).refine(validTenantCommission, tenantCommissionError);
 
 const moneyDate = { amount: positiveAmount, mode };
 const amountReason = { amount: positiveAmount, reason };
@@ -55,7 +77,10 @@ export const leaseChangeSchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("payout"), ...moneyDate, paid_on: z.iso.date(), reference_no: reason }),
   z.object({ intent: z.literal("reversePayout"), ...target, reason }),
   z.object({ intent: z.literal("terminate"), date: z.iso.date(), reason }),
-  z.object({ intent: z.literal("renew"), ...terms }),
+  z.object({ intent: z.literal("renew"), ...terms, ...renewalCharges })
+    .refine(validTerm, termError).refine(validCommission, commissionError).refine(validTenantCommission, tenantCommissionError),
+  z.object({ intent: z.literal("edit"), ...terms, ...parties, ...renewalCharges, reason })
+    .refine(validTerm, termError).refine(validCommission, commissionError).refine(validTenantCommission, tenantCommissionError),
 ]);
 
 export type LeaseIntent = z.input<typeof leaseChangeSchema>["intent"];

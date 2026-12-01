@@ -1,5 +1,6 @@
+import { leaseChangeSchema } from "@/features/rentals/schemas";
 import { describe, expect, it } from "vitest";
-import { landlordBalance, nextRentIncrease, rentSchedule } from "@/features/rentals/terms";
+import { landlordBalance, nextRentIncrease, rentSchedule, tenantCommissionAmount } from "@/features/rentals/terms";
 
 describe("rent schedule", () => {
   it("rounds to rupees and compounds every 12 months", () => {
@@ -23,5 +24,48 @@ describe("landlord balance", () => {
     expect(landlordBalance("50000", "2500", "10000").toString()).toBe("37500");
     expect(landlordBalance("0.30", "0.10", "0.20").toString()).toBe("0");
     expect(landlordBalance(0, 0, "10000").toString()).toBe("-10000");
+  });
+});
+
+describe("lease commission input", () => {
+  const renewal = {
+    intent: "renew", start_date: "2026-12-01", end_date: "2027-12-01", monthly_rent: "25,000",
+    rent_due_day: "1", security_deposit: "0", increment_pct: "10", notes: "",
+  };
+
+  it("requires the fixed amount to be entered for each lease", () => {
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "fixed" }).success).toBe(false);
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "fixed", commission_amount: "-1" }).success).toBe(false);
+    expect(leaseChangeSchema.parse({ ...renewal, commission_type: "fixed", commission_amount: "30,000" }))
+      .toMatchObject({ commission_amount: "30000.00" });
+  });
+
+  it("validates tenant commission and the two renewal fees independently", () => {
+    expect(leaseChangeSchema.parse(renewal)).toMatchObject({ tenant_commission_type: "none" });
+    expect(leaseChangeSchema.parse({ ...renewal, tenant_commission_type: "percent", tenant_commission_pct: "50",
+      renewal_charge_tenant: "10,000", renewal_charge_landlord: "5,000" }))
+      .toMatchObject({ tenant_commission_pct: "50.00", renewal_charge_tenant: "10000.00", renewal_charge_landlord: "5000.00" });
+    expect(leaseChangeSchema.safeParse({ ...renewal, tenant_commission_type: "percent", tenant_commission_pct: "101" }).success).toBe(false);
+    expect(leaseChangeSchema.safeParse({ ...renewal, tenant_commission_type: "fixed" }).success).toBe(false);
+    expect(leaseChangeSchema.safeParse({ ...renewal, tenant_commission_amount: "5" }).success).toBe(false);
+    expect(leaseChangeSchema.safeParse({ ...renewal, renewal_charge_landlord: "-1" }).success).toBe(false);
+  });
+
+  it("accepts a percentage without a fixed amount", () => {
+    expect(leaseChangeSchema.parse({ ...renewal, commission_type: "percent", commission_pct: "5" }))
+      .toMatchObject({ commission_pct: "5.00" });
+    expect(leaseChangeSchema.safeParse({ ...renewal, commission_type: "percent", commission_pct: "5",
+      commission_amount: "30000" }).success).toBe(false);
+  });
+});
+
+describe("tenant commission amount", () => {
+  it("uses one month's starting rent and rounds to paisa", () => {
+    expect(tenantCommissionAmount("percent", "30000.01", "50", null).toFixed(2)).toBe("15000.01");
+  });
+
+  it("uses the typed amount for fixed commission and zero for none", () => {
+    expect(tenantCommissionAmount("fixed", "30000", null, "20000").toFixed(2)).toBe("20000.00");
+    expect(tenantCommissionAmount("none", "30000", null, null).toFixed(2)).toBe("0.00");
   });
 });

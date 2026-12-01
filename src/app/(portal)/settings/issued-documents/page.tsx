@@ -23,6 +23,8 @@ const labels: Record<string, string> = {
   rent_receipt: "Rent Receipt",
   rent_invoice: "Rent Invoice",
   lease_agreement: "Lease Summary",
+  tenant_statement: "Tenant Statement",
+  owner_statement: "Owner Statement",
 };
 
 export default async function IssuedDocumentsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
