@@ -32,27 +32,52 @@ function RentalTable({ title, headers, rows, widths, notes }: {
     padding: 3,
     fontSize: 8.5,
   }));
+  const headerRow = (
+    <View style={[s.tr, { backgroundColor: "#f3f4f6" }]}>
+      {headers.map((heading, index) => <Text key={heading} style={[s.bold, cells[index], { fontSize: 8 }]}>{heading}</Text>)}
+    </View>
+  );
+  const bodyRow = (row: string[], index: number) => (
+    <View wrap={false} key={index}>
+      <View style={notes?.[index] || index === rows.length - 1 ? s.trLast : s.tr}>
+        {row.map((value, column) => <Text key={column} style={cells[column]}>{pdfSafe(value)}</Text>)}
+      </View>
+      {notes?.[index] && <View style={index === rows.length - 1 ? s.trLast : s.tr}>
+        <Text style={{ padding: 3, fontSize: 8.5 }}>{pdfSafe(notes[index])}</Text>
+      </View>}
+    </View>
+  );
+
+  // A short table moves to the next page as one piece. A long one may run across pages, but its
+  // heading, column titles and first row always stay together, so a page never ends on a bare header.
+  if (rows.length <= SHORT_TABLE_ROWS) {
+    return (
+      <View wrap={false}>
+        <Text style={s.heading}>{title}</Text>
+        <View style={s.table}>
+          {headerRow}
+          {rows.map(bodyRow)}
+        </View>
+      </View>
+    );
+  }
   return (
     <View>
-      <Text minPresenceAhead={52} style={s.heading}>{title}</Text>
-      <View style={s.table}>
-        <View wrap={false} style={[s.tr, { backgroundColor: "#f3f4f6" }]}>
-          {headers.map((heading, index) => <Text key={heading} style={[s.bold, cells[index], { fontSize: 8 }]}>{heading}</Text>)}
+      <View wrap={false}>
+        <Text style={s.heading}>{title}</Text>
+        <View style={[s.table, { borderBottomWidth: 0, marginBottom: 0 }]}>
+          {headerRow}
+          {bodyRow(rows[0], 0)}
         </View>
-        {rows.map((row, index) => (
-          <View wrap={false} key={index}>
-            <View style={notes?.[index] || index === rows.length - 1 ? s.trLast : s.tr}>
-              {row.map((value, column) => <Text key={column} style={cells[column]}>{pdfSafe(value)}</Text>)}
-            </View>
-            {notes?.[index] && <View style={index === rows.length - 1 ? s.trLast : s.tr}>
-              <Text style={{ padding: 3, fontSize: 8.5 }}>{pdfSafe(notes[index])}</Text>
-            </View>}
-          </View>
-        ))}
+      </View>
+      <View style={[s.table, { borderTopWidth: 0 }]}>
+        {rows.slice(1).map((row, index) => bodyRow(row, index + 1))}
       </View>
     </View>
   );
 }
+
+const SHORT_TABLE_ROWS = 8;
 
 function LeaseTerms({ lease, compact }: { lease: Lease; compact: boolean }) {
   const months = differenceInCalendarMonths(parseISO(lease.end_date), parseISO(lease.start_date)) + 1;
