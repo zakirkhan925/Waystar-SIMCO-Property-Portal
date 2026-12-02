@@ -29,6 +29,7 @@ export function RecoveriesTable({ rows, companyName }: { rows: RecoveryRow[]; co
     setDraft({
       row,
       text: reminderText({
+        kind: row.kind,
         clientName: row.client_name,
         unitNo: row.unit_no,
         projectName: row.project_name ?? "",
@@ -65,8 +66,8 @@ export function RecoveriesTable({ rows, companyName }: { rows: RecoveryRow[]; co
           <TableHeader className="bg-muted/50">
             <TableRow>
               <TableHead>Unit</TableHead>
-              <TableHead>Buyer</TableHead>
-              <TableHead>Installment</TableHead>
+              <TableHead>Buyer / tenant</TableHead>
+              <TableHead>Payment due</TableHead>
               <TableHead>Due</TableHead>
               <TableHead className="text-right">Outstanding</TableHead>
               <TableHead>Age</TableHead>
@@ -75,9 +76,9 @@ export function RecoveriesTable({ rows, companyName }: { rows: RecoveryRow[]; co
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
-              <TableRow key={r.installment_id} className={cn(r.aging_bucket === "90_plus" && "bg-rose-50/60 dark:bg-rose-950/20")}>
+              <TableRow key={`${r.kind}-${r.id}`} className={cn(r.aging_bucket === "90_plus" && "bg-rose-50/60 dark:bg-rose-950/20")}>
                 <TableCell>
-                  <Link href={`/sales/${r.sale_id}`} className="font-medium hover:underline">
+                  <Link href={r.href} className="font-medium hover:underline">
                     {r.unit_no}
                   </Link>
                 </TableCell>
@@ -85,7 +86,12 @@ export function RecoveriesTable({ rows, companyName }: { rows: RecoveryRow[]; co
                   <div>{r.client_name}</div>
                   <div className="text-xs text-muted-foreground">{r.client_phone}</div>
                 </TableCell>
-                <TableCell>{r.label}</TableCell>
+                <TableCell>
+                  <div>{r.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {r.scheduled ? "Scheduled rent" : r.kind === "rent" ? "Rent bill" : "Sales installment"}
+                  </div>
+                </TableCell>
                 <TableCell>
                   {r.due_date ? formatDate(r.due_date) : "On notice"}
                   {(r.days_overdue ?? 0) > 0 && (
@@ -104,14 +110,16 @@ export function RecoveriesTable({ rows, companyName }: { rows: RecoveryRow[]; co
                   <AgingBadge bucket={r.aging_bucket ?? "not_due"} />
                 </TableCell>
                 <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Write a reminder for ${r.client_name}`}
-                    onClick={() => openReminder(r)}
-                  >
-                    <MessageCircle />
-                  </Button>
+                  {!r.scheduled && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Write a reminder for ${r.client_name}`}
+                      onClick={() => openReminder(r)}
+                    >
+                      <MessageCircle />
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

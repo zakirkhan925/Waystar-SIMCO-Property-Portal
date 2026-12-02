@@ -182,6 +182,7 @@ export function RentalDocumentPdf({ ctx, lease, document }: {
 }) {
   const compact = ctx.layout.mode !== "plain";
   const landlord = lease.landlord_client_id ? lease.landlord_name : "SIMCO";
+  const showTenantDetails = document.type === "tenant_statement" || document.type === "lease_agreement";
 
   return (
     <Document title={`${ctx.template.title} ${ctx.refNo}`} author={RENTAL_COMPANY} creator="Waystar Property Portal">
@@ -193,8 +194,8 @@ export function RentalDocumentPdf({ ctx, lease, document }: {
         </DocHead>
         <Particulars compact={compact} heading="PARTIES AND PROPERTY" rows={[
           ["Tenant", lease.tenant_name],
-          ...(document.type === "tenant_statement" && lease.tenant_id_no ? [["Tenant CNIC", lease.tenant_id_no] as [string, string]] : []),
-          ...(document.type === "tenant_statement" && lease.tenant_phone ? [["Tenant mobile", lease.tenant_phone] as [string, string]] : []),
+          ...(showTenantDetails && lease.tenant_id_no ? [["Tenant CNIC", lease.tenant_id_no] as [string, string]] : []),
+          ...(showTenantDetails && lease.tenant_phone ? [["Tenant mobile", lease.tenant_phone] as [string, string]] : []),
           ["Landlord", landlord], ["Project", ctx.project.displayName],
           ["Unit", lease.units?.unit_no],
           ...("activity" in document ? [

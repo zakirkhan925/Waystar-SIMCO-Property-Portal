@@ -1,6 +1,6 @@
 import { leaseChangeSchema } from "@/features/rentals/schemas";
 import { describe, expect, it } from "vitest";
-import { landlordBalance, nextRentIncrease, rentSchedule, tenantCommissionAmount } from "@/features/rentals/terms";
+import { landlordBalance, nextRentIncrease, nextScheduledRent, rentSchedule, tenantCommissionAmount } from "@/features/rentals/terms";
 
 describe("rent schedule", () => {
   it("rounds to rupees and compounds every 12 months", () => {
@@ -16,6 +16,28 @@ describe("rent schedule", () => {
     expect(nextRentIncrease("2024-02-29", "2026-03-01", "2024-12-31")).toBe("2025-02-28");
     expect(nextRentIncrease("2024-02-29", "2026-03-01", "2025-02-28")).toBe("2026-02-28");
     expect(nextRentIncrease("2024-02-29", "2025-02-27", "2024-12-31")).toBeNull();
+  });
+});
+
+describe("next scheduled rent", () => {
+  const lease = {
+    start_date: "2026-12-12", end_date: "2028-01-31", rent_due_day: 5,
+    monthly_rent: "30000", increment_pct: "10", tenant_commission_type: "percent",
+    tenant_commission_pct: "50", tenant_commission_amount: null, renewal_charge_tenant: "5000",
+  };
+
+  it("shows the first rent at the start of a mid-month lease, with first-bill charges", () => {
+    expect(nextScheduledRent(lease, undefined, "2026-12-01"))
+      .toEqual({ period: "2026-12-01", dueDate: "2026-12-12", amount: "50000" });
+  });
+
+  it("skips a settled period and applies the yearly rent increase", () => {
+    expect(nextScheduledRent(lease, new Set(["2027-11-01"]), "2027-11-01"))
+      .toEqual({ period: "2027-12-01", dueDate: "2027-12-05", amount: "33000" });
+  });
+
+  it("does not show a new period after the lease ends", () => {
+    expect(nextScheduledRent(lease, undefined, "2028-02-01")).toBeNull();
   });
 });
 

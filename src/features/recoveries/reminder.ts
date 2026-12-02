@@ -2,6 +2,7 @@ import { formatDate } from "@/lib/dates";
 import { formatPKR } from "@/lib/money";
 
 export type ReminderInput = {
+  kind?: "sale" | "rent";
   clientName: string | null;
   unitNo: string | null;
   projectName: string;
@@ -20,14 +21,16 @@ export type ReminderInput = {
  */
 export function reminderText(r: ReminderInput): string {
   const overdue = (r.daysOverdue ?? 0) > 0;
+  const payment = r.kind === "rent" ? "rent bill" : "installment";
+  const paymentLabel = r.kind === "rent" ? "Rent bill" : "Installment";
   const lines = [
     `Dear ${r.clientName ?? "Sir/Madam"},`,
     "",
     overdue
-      ? `This is a reminder that your installment for ${r.projectName}, Unit ${r.unitNo} is overdue.`
-      : `This is a reminder about the upcoming installment for ${r.projectName}, Unit ${r.unitNo}.`,
+      ? `This is a reminder that your ${payment} for ${r.projectName}, Unit ${r.unitNo} is overdue.`
+      : `This is a reminder about the upcoming ${payment} for ${r.projectName}, Unit ${r.unitNo}.`,
     "",
-    `Installment: ${r.label ?? "—"}`,
+    `${paymentLabel}: ${r.label ?? "—"}`,
     `Due date: ${r.dueDate ? formatDate(r.dueDate) : "—"}`,
   ];
   if (Number(r.lateFee ?? 0) > 0) {

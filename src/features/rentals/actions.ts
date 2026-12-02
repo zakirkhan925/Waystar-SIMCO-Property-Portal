@@ -12,6 +12,7 @@ function refreshRentals(leaseId: string, unitId?: string) {
   revalidatePath(`/rentals/${leaseId}`);
   revalidatePath("/clients/[clientId]", "page");
   revalidatePath("/reports");
+  revalidatePath("/recoveries");
   if (unitId) revalidatePath(`/units/${unitId}`);
 }
 
