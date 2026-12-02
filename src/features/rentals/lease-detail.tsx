@@ -50,6 +50,8 @@ export function LeaseOverview({ lease }: { lease: Lease }) {
     ["Unit", <Link className="hover:underline" key="unit" href={`/units/${lease.unit_id}`}>{lease.units?.unit_no ?? "Unit"}</Link>],
     ["Landlord", lease.landlord_client_id ? <ClientLink key="landlord" id={lease.landlord_client_id} name={lease.landlord_name} /> : "SIMCO"],
     ["Tenant", <ClientLink key="tenant" id={lease.tenant_client_id} name={lease.tenant_name} />],
+    ["Tenant CNIC", lease.tenant_id_no ?? "—"],
+    ["Tenant mobile", lease.tenant_phone ?? "—"],
     ["Lease term", `${formatDate(lease.start_date)} to ${formatDate(lease.end_date)}`],
     ["Current rent", formatPKR(lease.current_rent)],
     ["Landlord commission", lease.commission_type === "fixed"

@@ -8,7 +8,10 @@ import type { Enums } from "@/types/database";
 
 const leaseSelection = "*, projects(name, code), units(unit_no)" as const;
 
-export type Lease = NonNullable<Awaited<ReturnType<typeof getLease>>>;
+type LeaseDetail = NonNullable<Awaited<ReturnType<typeof getLease>>>;
+/** A lease as shown on screen. Tenant ID and phone are loaded only on the lease's own page and statement. */
+export type Lease = Omit<LeaseDetail, "tenant_id_no" | "tenant_phone">
+  & Partial<Pick<LeaseDetail, "tenant_id_no" | "tenant_phone">>;
 
 export async function getLease(leaseId: string) {
   const supabase = await createClient();
@@ -17,10 +20,17 @@ export async function getLease(leaseId: string) {
     supabase.from("v_lease_party_names").select("tenant_name, landlord_name").eq("lease_id", leaseId).maybeSingle(),
   ]);
   if (lease.error || parties.error) throw lease.error ?? parties.error;
-  return lease.data && {
+  if (!lease.data) return null;
+  // Tenant ID and phone come from the client record, so the normal client access rules apply
+  // (an agent who did not register the tenant simply sees no details).
+  const { data: tenant } = await supabase.from("clients").select("cnic, phone")
+    .eq("id", lease.data.tenant_client_id).maybeSingle();
+  return {
     ...lease.data,
     tenant_name: parties.data?.tenant_name ?? null,
     landlord_name: parties.data?.landlord_name ?? null,
+    tenant_id_no: tenant?.cnic ?? null,
+    tenant_phone: tenant?.phone ?? null,
   };
 }
 

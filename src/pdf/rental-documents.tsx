@@ -192,7 +192,10 @@ export function RentalDocumentPdf({ ctx, lease, document }: {
           <RefRow ctx={ctx} />
         </DocHead>
         <Particulars compact={compact} heading="PARTIES AND PROPERTY" rows={[
-          ["Tenant", lease.tenant_name], ["Landlord", landlord], ["Project", ctx.project.displayName],
+          ["Tenant", lease.tenant_name],
+          ...(document.type === "tenant_statement" && lease.tenant_id_no ? [["Tenant CNIC", lease.tenant_id_no] as [string, string]] : []),
+          ...(document.type === "tenant_statement" && lease.tenant_phone ? [["Tenant mobile", lease.tenant_phone] as [string, string]] : []),
+          ["Landlord", landlord], ["Project", ctx.project.displayName],
           ["Unit", lease.units?.unit_no],
           ...("activity" in document ? [
             ["Lease term", `${formatDate(lease.start_date)} to ${formatDate(lease.end_date)}`] as [string, string],
